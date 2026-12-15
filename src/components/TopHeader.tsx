@@ -49,8 +49,8 @@ export function TopHeader({
   const engineLabel = webhookConnected
     ? 'Webhook Connected'
     : geminiTriageReady
-    ? 'Gemini Clinical Triage'
-    : 'Local Triage Engine';
+    ? 'Gemini Clinical AI'
+    : 'Local Clinical Engine';
 
   const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
     if (e.key === 'ArrowRight') {
@@ -78,12 +78,9 @@ export function TopHeader({
                 <span className="font-headline text-[18px] leading-[22px] font-bold text-on-surface tracking-tight whitespace-nowrap">
                   MedNexa
                 </span>
-                <span className="font-mono text-[11px] leading-[15px] font-medium text-on-surface-variant bg-surface-container-low border border-outline-variant px-1.5 py-0.5 rounded-sm whitespace-nowrap tabular-nums">
-                  108
-                </span>
               </div>
               <p className="font-body text-[11px] leading-[15px] text-on-surface-variant">
-                108 Emergency Triage &amp; Hospital Compatibility Console
+                Emergency Clinical Dispatch &amp; Hospital Compatibility Console
               </p>
             </div>
           </div>
@@ -186,7 +183,7 @@ export function TopHeader({
             </div>
             <div className="min-w-0">
               <span className="font-headline text-[18px] leading-[22px] font-bold text-on-surface block truncate">
-                MedNexa 108
+                MedNexa
               </span>
               <span className="font-mono text-[11px] leading-[14px] font-medium text-on-surface-variant block truncate">
                 {engineLabel}

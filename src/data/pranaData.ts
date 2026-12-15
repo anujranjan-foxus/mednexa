@@ -1,9 +1,9 @@
 import type { DemoPreset, Hospital } from '../types/triage';
 
 export const STORAGE_KEYS = {
-  hospitals: 'pranaroute_hospitals_v1',
-  briefs: 'pranaroute_briefs_v1',
-  activeTriage: 'pranaroute_active_triage_v1',
+  hospitals: 'mednexa_hospitals_v1',
+  briefs: 'mednexa_briefs_v1',
+  activeTriage: 'mednexa_active_dispatch_v1',
 } as const;
 
 export const INITIAL_HOSPITALS: Hospital[] = [
@@ -82,7 +82,7 @@ export const DEMO_PRESETS: DemoPreset[] = [
     tag: 'STEMI',
     severity: 'CRITICAL',
     transcript:
-      'Hello 108! Powai Hiranandani gardens ke paas mere papa ko achanak chest mein bahut tez dard ho raha hai, left arm mein pain ja raha hai aur unhe paseena aa raha hai. He is 58 and diabetic. Please jaldi ambulance bhejo!',
+      'Hello emergency! Powai Hiranandani gardens ke paas mere papa ko achanak chest mein bahut tez dard ho raha hai, left arm mein pain ja raha hai aur unhe paseena aa raha hai. He is 58 and diabetic. Please jaldi ambulance bhejo!',
   },
   {
     key: 'burn',

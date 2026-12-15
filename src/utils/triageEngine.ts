@@ -34,7 +34,7 @@ function isInappropriateOrNonEmergency(raw: string): { invalid: boolean; reason:
     /\b(joke|weather|recipe|pizza|burger|biryani|cricket|score|movie|ticket|song|lyrics|poem|essay|code|python|javascript|homework|assignment|bitcoin|crypto|stock|prank|timepass|test call|testing 123|asdf|qwerty|fuck|shit|bitch|chutiya|bc|mc|idiot|stupid)\b/;
 
   const hasMedicalContext =
-    /\b(chest|dard|pain|heart|cardiac|burn|blast|fire|aag|fracture|bleed|khoon|accident|stroke|seizure|fits|mirgi|unconscious|behosh|faint|saans|breath|asthma|choking|poison|zeher|snake|saamp|cobra|viper|krait|dog|kutta|bite|katna|kaata|monkey|cat|rabies|sting|scorpion|bichhoo|drown|doob|heatstroke|loo|sugar|diabetic|hypoglycemia|dka|vomit|hematemesis|melena|diarrhea|dehydration|fever|bukhar|overdose|pregnant|labor|delivery|injury|hurt|wound|laceration|chakkar|dizzy|bp|hypertension|patient|ambulance|108|hospital|doctor|emergency|medical|trauma|shock|allergy|anaphylaxis|swelling|fall|slip|cyclist|worker|papa|mummy|child|baby|electrocut|shocked|current)\b/.test(
+    /\b(chest|dard|pain|heart|cardiac|burn|blast|fire|aag|fracture|bleed|khoon|accident|stroke|seizure|fits|mirgi|unconscious|behosh|faint|saans|breath|asthma|choking|poison|zeher|snake|saamp|cobra|viper|krait|dog|kutta|bite|katna|kaata|monkey|cat|rabies|sting|scorpion|bichhoo|drown|doob|heatstroke|loo|sugar|diabetic|hypoglycemia|dka|vomit|hematemesis|melena|diarrhea|dehydration|fever|bukhar|overdose|pregnant|labor|delivery|injury|hurt|wound|laceration|chakkar|dizzy|bp|hypertension|patient|ambulance|hospital|doctor|emergency|medical|trauma|shock|allergy|anaphylaxis|swelling|fall|slip|cyclist|worker|papa|mummy|child|baby|electrocut|shocked|current)\b/.test(
       lower
     );
 
@@ -42,7 +42,7 @@ function isInappropriateOrNonEmergency(raw: string): { invalid: boolean; reason:
     return {
       invalid: true,
       reason:
-        'Non-medical or inappropriate communication flagged during intake triage. 108 EMS dispatch is restricted strictly to acute medical emergencies and trauma.',
+        'Non-medical or inappropriate communication flagged during intake assessment. Emergency dispatch is restricted strictly to acute medical emergencies and trauma.',
     };
   }
 
@@ -80,7 +80,7 @@ export function runLocalTriage(transcript: string, hospitals: Hospital[]): Triag
         'Verify emergency intent directly: "Is a patient currently experiencing acute pain, bleeding, altered consciousness, or respiratory distress?"',
         'Assess airway, breathing, and circulation (ABC) status if caller clarifies an actual medical event.',
         'Obtain exact Mumbai street landmark, crossroad, or building gate prior to re-evaluating dispatch eligibility.',
-        'Advise caller that 108 emergency lines are reserved for life-threatening medical and trauma emergencies.',
+        'Advise caller that emergency lines are reserved for life-threatening medical and trauma emergencies.',
       ],
       requiredPrep: ['No ER Bed Allocated', 'Log Intake Screening Disposition'],
       assignedHospital: null,
@@ -283,7 +283,7 @@ export function runLocalTriage(transcript: string, hospitals: Hospital[]): Triag
       'Loading Dual Antiplatelet (DAPT) & Anticoagulation Protocol',
       'Cardiac ICU Telemetry Bed Allocated',
     ];
-    ambulanceId = 'MH-01-EM-1084';
+    ambulanceId = 'MH-01-EM-2084';
   } else if (isNeuro) {
     severity = 'CRITICAL';
     ambulanceTier = 'ALS-ICU';
@@ -304,7 +304,7 @@ export function runLocalTriage(transcript: string, hospitals: Hospital[]): Triag
       : `Focal neurological deficit / acute encephalopathy${locationHint ? ` near ${locationHint}` : ''}; time-critical Code Stroke evaluation for IV thrombolysis / mechanical thrombectomy window.`;
     redFlags = isSeizure
       ? ['Refractory / recurrent seizure activity', 'Airway aspiration & hypoxia risk', 'Post-ictal GCS depression']
-      : ['Focal neurological deficit (BE-FAST)', 'Altered sensorium / raised ICP risk', 'Time-critical CT Stroke triage'];
+      : ['Focal neurological deficit (BE-FAST)', 'Altered sensorium / raised ICP risk', 'Time-critical CT Stroke protocol'];
     copilotQuestions = [
       'Establish exact "Last Known Well" timestamp and check BE-FAST signs (facial droop, arm drift, dysarthria).',
       'Check if patient is diabetic (rule out neuroglycopenia/hypoglycemia mimicking stroke) or on oral anticoagulants.',
@@ -317,7 +317,7 @@ export function runLocalTriage(transcript: string, hospitals: Hospital[]): Triag
       isSeizure ? 'IV Lorazepam / Levetiracetam Anticonvulsant Protocol' : 'Thrombolysis Window & INR/POC Glucose Screen',
       'Neuro ICU Bed Allocated',
     ];
-    ambulanceId = 'MH-01-EM-1087';
+    ambulanceId = 'MH-01-EM-2087';
   } else if (isDrowning) {
     severity = 'CRITICAL';
     ambulanceTier = 'ALS-ICU';
@@ -432,7 +432,7 @@ export function runLocalTriage(transcript: string, hospitals: Hospital[]): Triag
       : 'Acute GI Hemorrhage / Surgical Abdomen';
     requiredUnit = isCriticalGi ? 'Medical / Surgical ICU + Resuscitation' : 'Acute Medical & Surgical Evaluation Bay';
     requiredBedField = isCriticalGi ? 'ICU_Beds' : 'General_Beds';
-    patientSummary = `Acute gastrointestinal or metabolic decompensation${locationHint ? ` near ${locationHint}` : ''}; mandates rapid hemodynamic volume support, capillary glucose check, and specialist triage.`;
+    patientSummary = `Acute gastrointestinal or metabolic decompensation${locationHint ? ` near ${locationHint}` : ''}; mandates rapid hemodynamic volume support, capillary glucose check, and specialist evaluation.`;
     redFlags = isCriticalGi
       ? ['Upper/lower GI bleed or metabolic crisis', 'Hypovolemic / neuroglycopenic risk']
       : ['Acute abdominal pathology', 'Electrolyte & volume depletion'];
@@ -446,7 +446,7 @@ export function runLocalTriage(transcript: string, hospitals: Hospital[]): Triag
       'Stat POC Glucose, ABG/VBG, Serum Lactate & Cross-Match',
       isCriticalGi ? 'IV PPI / Octreotide & ICU Bed' : 'Surgical Ultrasound & General ER Bed',
     ];
-    ambulanceId = isCriticalGi ? 'MH-01-EM-1089' : 'MH-01-BL-2046';
+    ambulanceId = isCriticalGi ? 'MH-01-EM-2089' : 'MH-01-BL-2046';
   } else if (isSevereTrauma) {
     severity = 'CRITICAL';
     ambulanceTier = 'ALS-ICU';

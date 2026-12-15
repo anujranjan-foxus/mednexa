@@ -1,6 +1,6 @@
 {
-  "name": "PranaRoute 108",
-  "description": "AI Emergency Triage & Mumbai Hospital Compatibility Console for 108 ambulance dispatchers and hospital ER teams.",
+  "name": "MedNexa Emergency Console",
+  "description": "AI Emergency Dispatch & Mumbai Hospital Compatibility Console for ambulance dispatchers and hospital ER teams.",
   "requestFramePermissions": ["microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

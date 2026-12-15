@@ -438,7 +438,7 @@ export function DispatchConsole({
   const displayedSummary =
     (isRunning && livePreview?.patientSummary) ||
     activeTriage?.patientSummary ||
-    (isRunning ? 'Streaming live clinical assessment from Gemini...' : 'Enter caller transcript to run live AI triage.');
+    (isRunning ? 'Streaming live clinical assessment from Gemini...' : 'Enter caller transcript to run live clinical dispatch.');
 
   return (
     <section
@@ -544,7 +544,7 @@ export function DispatchConsole({
         {/* 3 Reference Scenarios */}
         <div className="flex flex-col gap-1 shrink-0">
           <span className="font-label text-[11px] leading-[14px] font-semibold text-on-surface-variant">
-            Reference Scenarios (Mumbai 108 — Click to Run Live AI)
+            Reference Scenarios (Mumbai — Click to Run Live AI)
           </span>
           <div className="flex flex-col gap-1">
             {DEMO_PRESETS.map((preset) => {
@@ -627,7 +627,7 @@ export function DispatchConsole({
         >
           <Stethoscope className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
           <span className="font-label text-[13.5px] leading-[18px] font-semibold">
-            {isRunning ? 'Streaming Live AI Triage...' : 'Run Live AI Triage & Dispatch'}
+            {isRunning ? 'Streaming Live Clinical Assessment...' : 'Run Live Clinical Assessment & Dispatch'}
           </span>
         </button>
 
@@ -670,17 +670,17 @@ export function DispatchConsole({
         </div>
       </section>
 
-      {/* MIDDLE COLUMN: CLINICAL TRIAGE ASSESSMENT */}
+      {/* MIDDLE COLUMN: CLINICAL ASSESSMENT */}
       <section
-        id="col-triage"
-        aria-labelledby="heading-triage"
+        id="col-clinical"
+        aria-labelledby="heading-clinical"
         className="no-print lg:col-span-4 bg-surface-container border border-outline-variant rounded-md p-3 flex flex-col gap-2 lg:min-h-0 lg:overflow-hidden"
       >
         <header className="flex items-center justify-between gap-2 border-b border-outline-variant pb-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <ClipboardList className="w-4 h-4 text-on-surface-variant shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <h2 id="heading-triage" className="font-headline text-[18px] leading-[22px] font-bold text-on-surface truncate">
-              Clinical Triage Assessment
+            <h2 id="heading-clinical" className="font-headline text-[18px] leading-[22px] font-bold text-on-surface truncate">
+              Clinical Assessment
             </h2>
           </div>
           <span

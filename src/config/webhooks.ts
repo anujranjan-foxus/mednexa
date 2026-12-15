@@ -37,7 +37,7 @@ function normalizeTriagePayload(
     id: data.id || `triage-${Date.now()}`,
     severity: data.severity,
     ambulanceTier: data.ambulanceTier || 'ALS-ICU',
-    ambulanceId: data.ambulanceId || 'MH-01-EM-1084',
+    ambulanceId: data.ambulanceId || 'MH-01-EM-2084',
     requiredUnit: data.requiredUnit || 'Emergency ICU',
     requiredBedField: data.requiredBedField || 'ICU_Beds',
     conditionCategory: data.conditionCategory,

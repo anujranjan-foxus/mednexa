@@ -145,6 +145,23 @@ export function CorridorTransitProgress({
         </div>
       </div>
 
+      {/* Caregiver Hospital Preference Override (Null by default) */}
+      <div className="bg-surface-container border border-outline-variant rounded-md px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="font-label text-[12px] leading-[16px] font-semibold text-on-surface-variant">
+            Caregiver Hospital Preference Override:
+          </span>
+          <span className="font-mono text-[12px] leading-[16px] text-on-surface-variant italic">
+            None (Default Auto-Routing Active)
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="font-mono text-[11px] text-outline px-2 py-0.5 rounded-sm bg-surface-container-low border border-outline-variant">
+            Override Target: null
+          </span>
+        </div>
+      </div>
+
       {/* Telemetry Overview + Progress Track */}
       <div className="bg-surface-container border border-outline-variant rounded-md p-3 flex flex-col gap-2.5">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
@@ -255,7 +272,7 @@ export function CorridorTransitProgress({
                 aria-hidden="true"
               >
                 <span className="inline-block px-1.5 py-0 rounded-sm bg-primary-container text-on-primary-container font-mono text-[10px] leading-[14px] font-bold tabular-nums">
-                  108
+                  EMS
                 </span>
               </div>
             )}
@@ -530,7 +547,7 @@ export function CorridorTransitProgress({
                     fontWeight={700}
                     fontFamily="var(--font-mono)"
                   >
-                    108
+                    EMS
                   </text>
                 </g>
               )}
@@ -561,7 +578,7 @@ export function CorridorTransitProgress({
 
             {checkpoints.length === 0 ? (
               <p className="text-[12px] text-on-surface-variant py-2">
-                No active dispatch checkpoints. Run a valid medical triage scenario on Call Receiver to inspect corridor routing.
+                No active dispatch checkpoints. Run a valid clinical scenario on Call Receiver to inspect corridor routing.
               </p>
             ) : (
               <div className="flex flex-col gap-2">

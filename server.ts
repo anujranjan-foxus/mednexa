@@ -35,8 +35,8 @@ const audioAi = process.env.GEMINI_API_KEY
     })
   : null;
 
-const TRIAGE_SYSTEM_INSTRUCTION = `You are an expert Pre-Hospital Emergency Medical Dispatcher & Clinical Triage Physician AI for Mumbai 108 EMS (NHM Protocol).
-Analyze the caller transcript (English, Hindi, Hinglish, or Marathi-accented phrasing) and output precise structured clinical triage JSON.
+const TRIAGE_SYSTEM_INSTRUCTION = `You are an expert Pre-Hospital Emergency Medical Dispatcher & Clinical Assessment Physician AI for Mumbai Emergency Services (NHM Protocol).
+Analyze the caller transcript (English, Hindi, Hinglish, or Marathi-accented phrasing) and output precise structured clinical assessment JSON.
 
 SCOPE & CLINICAL BREADTH:
 - Extract "incidentArea": the exact Mumbai neighborhood/landmark mentioned (e.g., Powai, IIT Gate, Bhandup, Mulund, Thane, Bandra, Sion, Parel, Dadar, Andheri, Goregaon, Borivali, Ghatkopar, Vikhroli, Kurla, Chembur, Colaba) so the nearest compatible hospital can be routed accurately. Use "Powai" only if no location is mentioned.
@@ -64,7 +64,7 @@ const TRIAGE_RESPONSE_SCHEMA = {
     severity: {
       type: 'string',
       enum: ['CRITICAL', 'URGENT', 'STABLE', 'INVALID'],
-      description: 'Clinical triage acuity or INVALID for non-emergency/prank inputs.',
+      description: 'Clinical acuity or INVALID for non-emergency/prank inputs.',
     },
     ambulanceTier: {
       type: 'string',
@@ -166,9 +166,9 @@ function selectAmbulanceUnitId(severity: Severity, tier: 'ALS-ICU' | 'BLS' | 'NO
   if (/burn|electric|chemical/.test(lower)) return 'MH-01-EM-1092';
   if (/snake|ophid|poison|toxic/.test(lower)) return 'MH-01-EM-1096';
   if (/dog|canine|rabies|animal/.test(lower)) return 'MH-01-EM-1091';
-  if (/stroke|neuro|seizure|tbi/.test(lower)) return 'MH-01-EM-1087';
+  if (/stroke|neuro|seizure|tbi/.test(lower)) return 'MH-01-EM-2087';
   if (/obstetric|maternal|eclampsia/.test(lower)) return 'MH-01-EM-1098';
-  if (/cardiac|coronary|stemi|acs/.test(lower)) return 'MH-01-EM-1084';
+  if (/cardiac|coronary|stemi|acs/.test(lower)) return 'MH-01-EM-2084';
   return 'MH-01-EM-1095';
 }
 
@@ -244,7 +244,7 @@ function buildTriageResultFromParsed(
           ? parsed.copilotQuestions.slice(0, 5)
           : [
               'Verify emergency intent directly: "Is a patient experiencing acute pain, bleeding, altered consciousness, or dyspnea?"',
-              'Advise caller that 108 emergency channels are reserved strictly for medical and trauma emergencies.',
+              'Advise caller that emergency channels are reserved strictly for medical and trauma emergencies.',
             ],
       requiredPrep: ['No ER Bed Allocated', 'Log Intake Screening Disposition'],
       assignedHospital: null,
@@ -278,7 +278,7 @@ function buildTriageResultFromParsed(
     redFlags:
       Array.isArray(parsed.redFlags) && parsed.redFlags.length > 0
         ? parsed.redFlags.slice(0, 5)
-        : ['Clinical triage evaluation indicated'],
+        : ['Clinical assessment indicated'],
     copilotQuestions:
       Array.isArray(parsed.copilotQuestions) && parsed.copilotQuestions.length > 0
         ? parsed.copilotQuestions.slice(0, 5)
@@ -476,7 +476,7 @@ async function startServer() {
       const hint =
         languageHint === 'hi-IN'
           ? 'Hindi or Hinglish emergency call'
-          : 'Indian English, Hindi, or Hinglish 108 emergency call';
+          : 'Indian English, Hindi, or Hinglish emergency call';
 
       const interaction = await audioAi.interactions.create({
         model: 'gemini-3.5-transcribe',
