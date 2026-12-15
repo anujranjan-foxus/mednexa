@@ -1,0 +1,205 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --surface: #f8fafc;
+  --background: #f8fafc;
+  --on-background: #0f172a;
+  --surface-dim: #e2e8f0;
+  --surface-bright: #ffffff;
+  --surface-container-lowest: #ffffff;
+  --surface-container-low: #f1f5f9;
+  --surface-container: #ffffff;
+  --surface-container-high: #ffffff;
+  --surface-container-highest: #e2e8f0;
+  --on-surface: #0f172a;
+  --surface-variant: #e2e8f0;
+  --on-surface-variant: #475569;
+  --outline: #64748b;
+  --outline-variant: #e2e8f0;
+
+  --primary: #0f172a;
+  --on-primary: #ffffff;
+  --primary-container: #0f172a;
+  --on-primary-container: #ffffff;
+
+  --secondary: #334155;
+  --on-secondary: #ffffff;
+  --secondary-container: #f1f5f9;
+  --on-secondary-container: #0f172a;
+
+  --tertiary: #b45309;
+  --on-tertiary: #ffffff;
+  --tertiary-container: #fef3c7;
+  --on-tertiary-container: #78350f;
+
+  --critical: #dc2626;
+  --on-critical: #ffffff;
+  --critical-container: #fef2f2;
+  --on-critical-container: #991b1b;
+
+  --urgent: #d97706;
+  --on-urgent: #ffffff;
+  --urgent-container: #fffbeb;
+  --on-urgent-container: #92400e;
+
+  --stable: #15803d;
+  --on-stable: #ffffff;
+  --stable-container: #f0fdf4;
+  --on-stable-container: #166534;
+
+  --error: #dc2626;
+  --on-error: #ffffff;
+  --error-container: #fef2f2;
+  --on-error-container: #991b1b;
+}
+
+.dark {
+  --surface: #090d12;
+  --background: #090d12;
+  --on-background: #f1f5f9;
+  --surface-dim: #05070a;
+  --surface-bright: #1a222d;
+  --surface-container-lowest: #0b0f15;
+  --surface-container-low: #131922;
+  --surface-container: #0f141b;
+  --surface-container-high: #141a22;
+  --surface-container-highest: #1e2631;
+  --on-surface: #f1f5f9;
+  --surface-variant: #1e293b;
+  --on-surface-variant: #94a3b8;
+  --outline: #64748b;
+  --outline-variant: #1e293b;
+
+  --primary: #f1f5f9;
+  --on-primary: #0f172a;
+  --primary-container: #f1f5f9;
+  --on-primary-container: #0f172a;
+
+  --secondary: #94a3b8;
+  --on-secondary: #0f172a;
+  --secondary-container: #131922;
+  --on-secondary-container: #f1f5f9;
+
+  --tertiary: #f59e0b;
+  --on-tertiary: #451a03;
+  --tertiary-container: #33220a;
+  --on-tertiary-container: #fcd34d;
+
+  --critical: #ef4444;
+  --on-critical: #ffffff;
+  --critical-container: #3b1214;
+  --on-critical-container: #fca5a5;
+
+  --urgent: #f59e0b;
+  --on-urgent: #1c1000;
+  --urgent-container: #33220a;
+  --on-urgent-container: #fcd34d;
+
+  --stable: #22c55e;
+  --on-stable: #022c22;
+  --stable-container: #0c291b;
+  --on-stable-container: #86efac;
+
+  --error: #fca5a5;
+  --on-error: #450a0a;
+  --error-container: #3b1214;
+  --on-error-container: #fecaca;
+}
+
+@theme inline {
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-primary-container: var(--primary-container);
+  --color-on-primary-container: var(--on-primary-container);
+
+  --color-secondary: var(--secondary);
+  --color-on-secondary: var(--on-secondary);
+  --color-secondary-container: var(--secondary-container);
+  --color-on-secondary-container: var(--on-secondary-container);
+
+  --color-tertiary: var(--tertiary);
+  --color-on-tertiary: var(--on-tertiary);
+  --color-tertiary-container: var(--tertiary-container);
+  --color-on-tertiary-container: var(--on-tertiary-container);
+
+  --color-critical: var(--critical);
+  --color-on-critical: var(--on-critical);
+  --color-critical-container: var(--critical-container);
+  --color-on-critical-container: var(--on-critical-container);
+
+  --color-urgent: var(--urgent);
+  --color-on-urgent: var(--on-urgent);
+  --color-urgent-container: var(--urgent-container);
+  --color-on-urgent-container: var(--on-urgent-container);
+
+  --color-stable: var(--stable);
+  --color-on-stable: var(--on-stable);
+  --color-stable-container: var(--stable-container);
+  --color-on-stable-container: var(--on-stable-container);
+
+  --color-error: var(--error);
+  --color-on-error: var(--on-error);
+  --color-error-container: var(--error-container);
+  --color-on-error-container: var(--on-error-container);
+
+  --color-background: var(--background);
+  --color-on-background: var(--on-background);
+  --color-surface: var(--surface);
+  --color-surface-dim: var(--surface-dim);
+  --color-surface-bright: var(--surface-bright);
+  --color-surface-container-lowest: var(--surface-container-lowest);
+  --color-surface-container-low: var(--surface-container-low);
+  --color-surface-container: var(--surface-container);
+  --color-surface-container-high: var(--surface-container-high);
+  --color-surface-container-highest: var(--surface-container-highest);
+  --color-on-surface: var(--on-surface);
+  --color-surface-variant: var(--surface-variant);
+  --color-on-surface-variant: var(--on-surface-variant);
+  --color-outline: var(--outline);
+  --color-outline-variant: var(--outline-variant);
+
+  --font-display: "Afacad Flux", sans-serif;
+  --font-headline: "Afacad Flux", sans-serif;
+  --font-title: "Instrument Sans", sans-serif;
+  --font-body: "Instrument Sans", sans-serif;
+  --font-label: "Instrument Sans", sans-serif;
+  --font-mono: "Source Code Pro", monospace;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  #print-handover-card {
+    display: block !important;
+    border: 2px solid #000000 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    padding: 20px !important;
+    width: 100% !important;
+  }
+
+  #print-handover-card * {
+    color: #000000 !important;
+    background: transparent !important;
+    border-color: #333333 !important;
+  }
+}

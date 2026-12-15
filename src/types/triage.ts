@@ -1,0 +1,53 @@
+export type BedField = 'ICU_Beds' | 'Burn_Beds' | 'General_Beds';
+
+export type Severity = 'CRITICAL' | 'URGENT' | 'STABLE' | 'INVALID';
+
+export type ConsoleTab = 'dispatch' | 'corridor' | 'er-portal';
+
+export interface Hospital {
+  id: string;
+  name: string;
+  area: string;
+  ETA_From_Powai: number;
+  ICU_Beds: number;
+  Burn_Beds: number;
+  General_Beds: number;
+  Has_Cath_Lab: boolean;
+  Has_Neuro_ICU: boolean;
+}
+
+export interface BypassedHospital {
+  hospitalId: string;
+  name: string;
+  etaMins: number;
+  reason: string;
+}
+
+export interface TriageResult {
+  id: string;
+  severity: Severity;
+  ambulanceTier: 'ALS-ICU' | 'BLS' | 'NONE';
+  ambulanceId: string;
+  requiredUnit: string;
+  requiredBedField: BedField;
+  conditionCategory?: string;
+  patientSummary: string;
+  redFlags: string[];
+  copilotQuestions: string[];
+  requiredPrep: string[];
+  assignedHospital: Hospital | null;
+  bypassedHospitals: BypassedHospital[];
+  bedLocked: boolean;
+  bedNote: string;
+  rawTranscript: string;
+  timestamp: string;
+  erPrepSentAt?: string;
+}
+
+export interface DemoPreset {
+  key: 'cardiac' | 'burn' | 'fracture';
+  label: string;
+  tag: string;
+  severity: Severity;
+  transcript: string;
+}

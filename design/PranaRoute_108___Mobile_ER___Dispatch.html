@@ -1,0 +1,357 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PranaRoute 108 — Mobile ER Portal</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="3fe151f23e7f93e7===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#89CEFF',
+        'on-primary': '#00344D',
+        'primary-container': '#0EA5E9',
+        'on-primary-container': '#001E2F',
+        'secondary': '#A5CBE9',
+        'on-secondary': '#04344C',
+        'secondary-container': '#234B64',
+        'on-secondary-container': '#C9E6FF',
+        'tertiary': '#FFB86E',
+        'on-tertiary': '#492900',
+        'tertiary-container': '#D17D00',
+        'on-tertiary-container': '#2D2A28',
+        'critical': '#EF4444',
+        'on-critical': '#1C1C1C',
+        'critical-container': '#450A0A',
+        'on-critical-container': '#FECACA',
+        'urgent': '#F59E0B',
+        'on-urgent': '#1C1000',
+        'urgent-container': '#451A03',
+        'on-urgent-container': '#FDE68A',
+        'stable': '#10B981',
+        'on-stable': '#022C22',
+        'stable-container': '#064E3B',
+        'on-stable-container': '#A7F3D0',
+        'error': '#FFB4AB',
+        'on-error': '#690005',
+        'error-container': '#93000A',
+        'on-error-container': '#FFDAD6',
+        'background': '#0F1418',
+        'on-background': '#DEE3E9',
+        'surface': '#0F1418',
+        'surface-dim': '#0A0F13',
+        'surface-bright': '#353A3E',
+        'surface-container-lowest': '#0A0F13',
+        'surface-container-low': '#171C20',
+        'surface-container': '#1B2024',
+        'surface-container-high': '#252B2F',
+        'surface-container-highest': '#30353A',
+        'on-surface': '#DEE3E9',
+        'surface-variant': '#3E4850',
+        'on-surface-variant': '#BEC8D2',
+        'outline': '#88929B',
+        'outline-variant': '#3E4850',
+        'inverse-surface': '#DEE3E9',
+        'inverse-on-surface': '#171C20',
+        'inverse-primary': '#006591',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Afacad Flux"', 'sans-serif'],
+        'headline': ['"Afacad Flux"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-md': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Afacad+Flux:wght@600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-on-primary text-on-surface font-body min-h-screen overflow-x-hidden antialiased">
+  <div class="min-h-screen flex flex-col">
+    <!-- MOBILE HEADER -->
+    <header class="sticky top-0 z-30 bg-on-primary-container border-b border-outline-variant px-gutter-lg py-gutter-md flex flex-col gap-gutter-sm">
+      <div class="flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-8 h-8 rounded bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">emergency</span>
+          </div>
+          <div>
+            <span data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">PranaRoute 108</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary block">ER Mobile Sync</span>
+          </div>
+        </div>
+        <button id="mobile-reset-btn" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-surface-container-high text-on-surface border border-outline-variant hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">restart_alt</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Reset</span>
+        </button>
+      </div>
+
+      <!-- Status Pill -->
+      <div class="flex items-center justify-between gap-gutter-sm">
+        <span role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full bg-stable-container text-on-stable-container border border-stable">
+          <span class="material-symbols-outlined text-[14px]" aria-hidden="true">bolt</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Local Triage Engine</span>
+        </span>
+        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">Live Sync Active</span>
+      </div>
+
+      <!-- Accessible Tabs -->
+      <nav aria-label="Mobile console sections">
+        <div role="tablist" aria-label="Mobile console views" class="grid grid-cols-3 gap-gutter-xs bg-surface-container-low p-gutter-xs rounded border border-outline-variant">
+          <button role="tab" id="m-tab-dispatch" aria-selected="false" aria-controls="m-panel-dispatch" tabindex="-1" class="px-gutter-xs py-gutter-xs rounded text-center text-on-surface-variant hover:text-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">108 Dispatch</span>
+          </button>
+          <button role="tab" id="m-tab-er" aria-selected="true" aria-controls="m-panel-er" tabindex="0" class="px-gutter-xs py-gutter-xs rounded text-center bg-primary-container text-on-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">ER Portal</span>
+          </button>
+          <button role="tab" id="m-tab-arch" aria-selected="false" aria-controls="m-panel-arch" tabindex="-1" class="px-gutter-xs py-gutter-xs rounded text-center text-on-surface-variant hover:text-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Architecture</span>
+          </button>
+        </div>
+      </nav>
+    </header>
+
+    <main class="flex-1 p-gutter-lg flex flex-col gap-gutter-lg">
+      <!-- PANEL: ER PORTAL (Default on Mobile) -->
+      <section role="tabpanel" id="m-panel-er" aria-labelledby="m-tab-er" tabindex="0" class="flex flex-col gap-gutter-lg">
+        <!-- Incoming Trauma Briefs -->
+        <div class="flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Incoming ER Briefs</h2>
+            <span id="m-brief-count" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary tabular-nums">1 Active</span>
+          </div>
+          <div id="m-briefs-list" class="flex flex-col gap-gutter-md">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Live Hospital Bed Matrix -->
+        <div class="flex flex-col gap-gutter-sm">
+          <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Mumbai Bed Matrix</h2>
+          <div id="m-hospitals-list" class="flex flex-col gap-gutter-md">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- PANEL: DISPATCH SUMMARY (Mobile) -->
+      <section role="tabpanel" id="m-panel-dispatch" aria-labelledby="m-tab-dispatch" tabindex="0" hidden class="flex flex-col gap-gutter-md">
+        <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
+          <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Active Dispatch</h2>
+          <p id="m-dispatch-hospital" data-design-text-token="title-md" class="font-title text-title-md text-primary">Fortis Hospital (Mulund) • 14 min</p>
+          <p id="m-dispatch-summary" data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">58-year-old diabetic male with acute severe chest pain radiating to left arm and diaphoresis.</p>
+        </div>
+      </section>
+
+      <!-- PANEL: ARCHITECTURE (Mobile) -->
+      <section role="tabpanel" id="m-panel-arch" aria-labelledby="m-tab-arch" tabindex="0" hidden class="flex flex-col gap-gutter-md">
+        <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">
+          <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">NHM Triage Pipeline</h2>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">108 Audio → Web Speech ASR → Make.com &amp; Gemini (NHM) → PranaRoute_DB → Compatibility Bypass → ER Portal.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      var INITIAL_HOSPITALS = [
+        { id: "H1", name: "Hiranandani Hospital", area: "Powai", ETA_From_Powai: 6, ICU_Beds: 0, Burn_Beds: 0, General_Beds: 4, Has_Cath_Lab: true, Has_Neuro_ICU: false },
+        { id: "H2", name: "Fortis Hospital", area: "Mulund", ETA_From_Powai: 14, ICU_Beds: 3, Burn_Beds: 0, General_Beds: 6, Has_Cath_Lab: true, Has_Neuro_ICU: true },
+        { id: "H3", name: "Jupiter Hospital", area: "Thane", ETA_From_Powai: 18, ICU_Beds: 4, Burn_Beds: 2, General_Beds: 8, Has_Cath_Lab: true, Has_Neuro_ICU: true },
+        { id: "H4", name: "Sion Hospital (LTMGH)", area: "Sion", ETA_From_Powai: 22, ICU_Beds: 2, Burn_Beds: 3, General_Beds: 12, Has_Cath_Lab: true, Has_Neuro_ICU: true },
+        { id: "H5", name: "KEM Hospital", area: "Parel", ETA_From_Powai: 28, ICU_Beds: 5, Burn_Beds: 4, General_Beds: 15, Has_Cath_Lab: true, Has_Neuro_ICU: true },
+        { id: "H6", name: "Lilavati Hospital", area: "Bandra", ETA_From_Powai: 26, ICU_Beds: 3, Burn_Beds: 0, General_Beds: 5, Has_Cath_Lab: true, Has_Neuro_ICU: true }
+      ];
+
+      var DEFAULT_BRIEF = {
+        severity: "CRITICAL",
+        ambulanceTier: "ALS-ICU",
+        ambulanceId: "MH-01-EM-1084",
+        patientSummary: "58-year-old diabetic male with acute severe chest pain radiating to left arm and diaphoresis (suspected STEMI).",
+        rawTranscript: "Hello 108! Powai Hiranandani gardens ke paas mere papa ko achanak chest mein bahut tez dard ho raha hai...",
+        assignedHospital: { name: "Fortis Hospital", area: "Mulund", ETA_From_Powai: 14 },
+        timestamp: "Live"
+      };
+
+      var STORAGE_KEYS = {
+        hospitals: "pranaroute_hospitals_v1",
+        briefs: "pranaroute_briefs_v1",
+        activeTriage: "pranaroute_active_triage_v1"
+      };
+
+      function safeGet(k, fb) {
+        try {
+          var v = window.localStorage.getItem(k);
+          return v ? JSON.parse(v) : fb;
+        } catch (e) { return fb; }
+      }
+      function safeSet(k, v) {
+        try { window.localStorage.setItem(k, JSON.stringify(v)); } catch (e) {}
+      }
+
+      var hospitals = safeGet(STORAGE_KEYS.hospitals, INITIAL_HOSPITALS.map(function (h) { return Object.assign({}, h); }));
+      var briefs = safeGet(STORAGE_KEYS.briefs, [DEFAULT_BRIEF]);
+
+      function renderMobile() {
+        document.getElementById("m-brief-count").textContent = briefs.length + (briefs.length === 1 ? " Active" : " Active");
+        document.getElementById("m-briefs-list").innerHTML = briefs.map(function (b) {
+          var cls = b.severity === "CRITICAL" ? "bg-critical-container text-on-critical-container border-critical" : b.severity === "URGENT" ? "bg-urgent-container text-on-urgent-container border-urgent" : "bg-stable-container text-on-stable-container border-stable";
+          var hosp = b.assignedHospital ? b.assignedHospital.name + " • " + b.assignedHospital.ETA_From_Powai + " min" : "Escalated";
+          return '<article class="bg-surface-container-high border border-primary rounded-md p-gutter-md flex flex-col gap-gutter-xs">' +
+            '<div class="flex items-center justify-between gap-gutter-sm">' +
+            '<span class="font-title text-title-md text-on-surface">' + hosp + '</span>' +
+            '<span class="font-label text-label-sm px-gutter-sm py-0.5 rounded-full border ' + cls + '">' + b.severity + '</span></div>' +
+            '<p class="font-mono text-mono-sm text-primary">' + b.ambulanceId + ' (' + b.ambulanceTier + ') • ' + b.timestamp + '</p>' +
+            '<p class="font-body text-body-sm text-on-surface-variant">' + b.patientSummary + '</p></article>';
+        }).join("");
+
+        document.getElementById("m-hospitals-list").innerHTML = hospitals.map(function (h) {
+          var rows = [
+            { field: "ICU_Beds", label: "ICU", val: h.ICU_Beds },
+            { field: "Burn_Beds", label: "Burn", val: h.Burn_Beds },
+            { field: "General_Beds", label: "Gen", val: h.General_Beds }
+          ].map(function (r) {
+            var c = r.val === 0 ? "text-critical" : "text-stable";
+            var dis = r.val <= 0 ? "disabled" : "";
+            return '<div class="flex items-center justify-between bg-surface-container-low border border-outline-variant rounded px-gutter-sm py-gutter-xs">' +
+              '<span class="font-body text-body-sm text-on-surface-variant">' + r.label + '</span>' +
+              '<div class="flex items-center gap-gutter-xs">' +
+              '<button type="button" data-hosp="' + h.id + '" data-field="' + r.field + '" data-delta="-1" ' + dis + ' aria-label="Decrease ' + r.label + ' at ' + h.name + '" class="m-bed-btn w-7 h-7 rounded bg-surface-container-highest text-on-surface border border-outline-variant">-</button>' +
+              '<span class="font-mono text-mono-md w-5 text-center tabular-nums ' + c + '">' + r.val + '</span>' +
+              '<button type="button" data-hosp="' + h.id + '" data-field="' + r.field + '" data-delta="1" aria-label="Increase ' + r.label + ' at ' + h.name + '" class="m-bed-btn w-7 h-7 rounded bg-surface-container-highest text-on-surface border border-outline-variant">+</button>' +
+              '</div></div>';
+          }).join("");
+
+          return '<article class="bg-surface-container border border-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-sm">' +
+            '<div class="flex items-center justify-between">' +
+            '<span class="font-title text-title-md text-on-surface">' + h.name + '</span>' +
+            '<span class="font-mono text-mono-sm text-primary">' + h.ETA_From_Powai + 'm</span></div>' +
+            '<div class="grid grid-cols-1 gap-gutter-xs">' + rows + '</div></article>';
+        }).join("");
+      }
+
+      document.getElementById("m-hospitals-list").addEventListener("click", function (e) {
+        var btn = e.target.closest(".m-bed-btn");
+        if (!btn) return;
+        var id = btn.getAttribute("data-hosp");
+        var f = btn.getAttribute("data-field");
+        var d = parseInt(btn.getAttribute("data-delta"), 10);
+        for (var i = 0; i < hospitals.length; i++) {
+          if (hospitals[i].id === id) {
+            hospitals[i][f] = Math.max(0, hospitals[i][f] + d);
+            safeSet(STORAGE_KEYS.hospitals, hospitals);
+            renderMobile();
+            break;
+          }
+        }
+      });
+
+      document.getElementById("mobile-reset-btn").addEventListener("click", function () {
+        hospitals = INITIAL_HOSPITALS.map(function (h) { return Object.assign({}, h); });
+        briefs = [DEFAULT_BRIEF];
+        safeSet(STORAGE_KEYS.hospitals, hospitals);
+        safeSet(STORAGE_KEYS.briefs, briefs);
+        renderMobile();
+      });
+
+      var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+      var panels = Array.prototype.slice.call(document.querySelectorAll('[role="tabpanel"]'));
+      tabs.forEach(function (tab) {
+        tab.addEventListener("click", function () {
+          tabs.forEach(function (t) {
+            var sel = t === tab;
+            t.setAttribute("aria-selected", sel ? "true" : "false");
+            t.setAttribute("tabindex", sel ? "0" : "-1");
+            t.className = sel
+              ? "px-gutter-xs py-gutter-xs rounded text-center bg-primary-container text-on-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+              : "px-gutter-xs py-gutter-xs rounded text-center text-on-surface-variant hover:text-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary";
+          });
+          var pid = tab.getAttribute("aria-controls");
+          panels.forEach(function (p) {
+            if (p.id === pid) p.removeAttribute("hidden");
+            else p.setAttribute("hidden", "");
+          });
+        });
+      });
+
+      window.addEventListener("storage", function () {
+        hospitals = safeGet(STORAGE_KEYS.hospitals, hospitals);
+        briefs = safeGet(STORAGE_KEYS.briefs, briefs);
+        renderMobile();
+      });
+
+      renderMobile();
+    })();
+  </script>
+
+
+</body></html>

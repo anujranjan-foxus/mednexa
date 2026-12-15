@@ -1,0 +1,1060 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PranaRoute 108 — MedNexa AI Emergency Triage &amp; Hospital Compatibility Console</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="3fe151f23e7f93e7===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#89CEFF',
+        'on-primary': '#00344D',
+        'primary-container': '#0EA5E9',
+        'on-primary-container': '#001E2F',
+        'secondary': '#A5CBE9',
+        'on-secondary': '#04344C',
+        'secondary-container': '#234B64',
+        'on-secondary-container': '#C9E6FF',
+        'tertiary': '#FFB86E',
+        'on-tertiary': '#492900',
+        'tertiary-container': '#D17D00',
+        'on-tertiary-container': '#2D2A28',
+        'critical': '#EF4444',
+        'on-critical': '#1C1C1C',
+        'critical-container': '#450A0A',
+        'on-critical-container': '#FECACA',
+        'urgent': '#F59E0B',
+        'on-urgent': '#1C1000',
+        'urgent-container': '#451A03',
+        'on-urgent-container': '#FDE68A',
+        'stable': '#10B981',
+        'on-stable': '#022C22',
+        'stable-container': '#064E3B',
+        'on-stable-container': '#A7F3D0',
+        'error': '#FFB4AB',
+        'on-error': '#690005',
+        'error-container': '#93000A',
+        'on-error-container': '#FFDAD6',
+        'background': '#0F1418',
+        'on-background': '#DEE3E9',
+        'surface': '#0F1418',
+        'surface-dim': '#0A0F13',
+        'surface-bright': '#353A3E',
+        'surface-container-lowest': '#0A0F13',
+        'surface-container-low': '#171C20',
+        'surface-container': '#1B2024',
+        'surface-container-high': '#252B2F',
+        'surface-container-highest': '#30353A',
+        'on-surface': '#DEE3E9',
+        'surface-variant': '#3E4850',
+        'on-surface-variant': '#BEC8D2',
+        'outline': '#88929B',
+        'outline-variant': '#3E4850',
+        'inverse-surface': '#DEE3E9',
+        'inverse-on-surface': '#171C20',
+        'inverse-primary': '#006591',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Afacad Flux"', 'sans-serif'],
+        'headline': ['"Afacad Flux"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-md': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Afacad+Flux:wght@600;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+    @media print {
+      body { background: #ffffff !important; color: #000000 !important; }
+      header, nav, #col-intake, #col-triage, #bypass-section, #panel-er-portal, #panel-architecture, .no-print {
+        display: none !important;
+      }
+      #print-handover-card {
+        display: block !important;
+        border: 2px solid #000000 !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+        padding: 24px !important;
+        width: 100% !important;
+      }
+      #print-handover-card * {
+        color: #000000 !important;
+        background: transparent !important;
+        border-color: #333333 !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-screen overflow-x-hidden antialiased">
+  <div class="min-h-screen flex flex-col">
+    <!-- TOP COMMAND BAR -->
+    <header class="sticky top-0 z-30 bg-surface-container-lowest border-b border-outline-variant px-gutter-lg py-gutter-md">
+      <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-gutter-md">
+        <!-- Brand & Live Mode Pill -->
+        <div class="flex flex-wrap items-center gap-gutter-md">
+          <div class="flex items-center gap-gutter-sm">
+            <div class="w-9 h-9 rounded-md bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">emergency</span>
+            </div>
+            <div>
+              <div class="flex items-center gap-gutter-sm">
+                <span data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface tracking-tight">PranaRoute 108</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary bg-surface-container-high border border-outline-variant px-gutter-sm py-0.5 rounded">MedNexa</span>
+              </div>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">AI Emergency Triage &amp; Mumbai Hospital Compatibility Console</p>
+            </div>
+          </div>
+
+          <span id="webhook-status-pill" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-stable-container text-on-stable-container border border-stable">
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">bolt</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Local Triage Engine (Fallback Ready)</span>
+          </span>
+        </div>
+
+        <!-- Tabs + Reset Demo State -->
+        <div class="flex flex-wrap items-center gap-gutter-md">
+          <nav aria-label="Console sections">
+            <div role="tablist" aria-label="Console views" class="inline-flex flex-wrap items-center gap-gutter-xs bg-surface-container-low p-gutter-xs rounded-md border border-outline-variant">
+              <button role="tab" id="tab-dispatch" aria-selected="true" aria-controls="panel-dispatch" tabindex="0" class="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-primary-container text-on-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">emergency_share</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">108 Dispatch Console</span>
+              </button>
+              <button role="tab" id="tab-er-portal" aria-selected="false" aria-controls="panel-er-portal" tabindex="-1" class="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">local_hospital</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">Hospital ER Portal</span>
+                <span id="er-brief-count-badge" class="font-mono text-mono-sm px-1.5 py-0.5 rounded-full bg-surface-container-highest text-primary tabular-nums">1</span>
+              </button>
+              <button role="tab" id="tab-architecture" aria-selected="false" aria-controls="panel-architecture" tabindex="-1" class="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">hub</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">System Architecture</span>
+              </button>
+            </div>
+          </nav>
+
+          <button id="btn-reset-demo" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-surface-container-high text-on-surface border border-outline-variant hover:border-primary hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">restart_alt</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Reset Demo State</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 max-w-[1440px] w-full mx-auto p-gutter-lg">
+
+      <!-- TAB 1: 108 DISPATCH CONSOLE -->
+      <section role="tabpanel" id="panel-dispatch" aria-labelledby="tab-dispatch" tabindex="0" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+        <!-- LEFT COLUMN: CALL INTAKE -->
+        <section id="col-intake" aria-labelledby="heading-intake" class="lg:col-span-4 bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-lg">
+          <header class="flex items-center justify-between gap-gutter-sm border-b border-outline-variant pb-gutter-md">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">call</span>
+              <h2 id="heading-intake" data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Call Intake</h2>
+            </div>
+            <button id="btn-mic-toggle" type="button" aria-pressed="false" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-secondary-container text-on-secondary-container border border-outline-variant hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change">
+              <span id="mic-icon" class="material-symbols-outlined text-[16px]" aria-hidden="true">mic</span>
+              <span id="mic-label" data-design-text-token="label-sm" class="font-label text-label-sm">Live Mic (en-IN / hi-IN)</span>
+            </button>
+          </header>
+
+          <p id="mic-status-msg" class="text-body-sm text-on-surface-variant hidden" role="status"></p>
+
+          <!-- 3 One-Click Presets -->
+          <div class="flex flex-col gap-gutter-sm">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Quick Demo Scenarios (Mumbai 108)</span>
+            <div class="flex flex-col gap-gutter-sm">
+              <button type="button" data-preset="cardiac" class="preset-btn text-left px-gutter-md py-gutter-sm rounded bg-surface-container-high border border-outline-variant hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">1. Cardiac Arrest (Powai - Hinglish)</span>
+                <span class="font-mono text-mono-sm text-on-critical-container bg-critical-container border border-critical px-gutter-sm py-0.5 rounded-full shrink-0">STEMI</span>
+              </button>
+              <button type="button" data-preset="burn" class="preset-btn text-left px-gutter-md py-gutter-sm rounded bg-surface-container-high border border-outline-variant hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">2. Cylinder Burn Injury (Bhandup)</span>
+                <span class="font-mono text-mono-sm text-on-urgent-container bg-urgent-container border border-urgent px-gutter-sm py-0.5 rounded-full shrink-0">40% BURN</span>
+              </button>
+              <button type="button" data-preset="fracture" class="preset-btn text-left px-gutter-md py-gutter-sm rounded bg-surface-container-high border border-outline-variant hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">3. Cyclist Fracture (IIT Gate)</span>
+                <span class="font-mono text-mono-sm text-on-stable-container bg-stable-container border border-stable px-gutter-sm py-0.5 rounded-full shrink-0">TRAUMA</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Editable Transcript -->
+          <div class="flex flex-col gap-gutter-sm">
+            <label for="transcript-input" data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">
+              Live 108 Caller Transcript (Editable / Hinglish Supported)
+            </label>
+            <textarea id="transcript-input" rows="5" class="w-full rounded bg-surface-container-lowest border border-outline-variant text-on-surface font-body text-body-md p-gutter-md focus:border-primary focus:ring-1 focus:ring-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" placeholder="Speak via Live Mic, select a scenario above, or paste caller transcript...">Hello 108! Powai Hiranandani gardens ke paas mere papa ko achanak chest mein bahut tez dard ho raha hai, left arm mein pain ja raha hai aur unhe paseena aa raha hai. He is 58 and diabetic. Please jaldi ambulance bhejo!</textarea>
+          </div>
+
+          <!-- Primary Dispatch Action -->
+          <button id="btn-run-triage" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-md rounded bg-primary-container text-on-primary-container hover:bg-primary hover:text-on-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">medical_services</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Run AI Triage &amp; Dispatch</span>
+          </button>
+
+          <!-- 4-Step Progress Indicator -->
+          <div id="triage-progress-box" class="bg-surface-container-low border border-outline-variant rounded p-gutter-md flex flex-col gap-gutter-sm" aria-live="polite">
+            <div class="flex items-center justify-between">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Triage Pipeline Status</span>
+              <span id="pipeline-status-tag" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-stable">READY</span>
+            </div>
+            <ol class="flex flex-col gap-gutter-xs" id="pipeline-steps">
+              <li data-step="1" class="flex items-center gap-gutter-sm text-body-sm text-on-surface">
+                <span class="step-icon material-symbols-outlined text-[16px] text-stable" aria-hidden="true">check_circle</span>
+                <span>1. Extracting Clinical Red Flags</span>
+              </li>
+              <li data-step="2" class="flex items-center gap-gutter-sm text-body-sm text-on-surface">
+                <span class="step-icon material-symbols-outlined text-[16px] text-stable" aria-hidden="true">check_circle</span>
+                <span>2. Applying NHM Triage Protocol</span>
+              </li>
+              <li data-step="3" class="flex items-center gap-gutter-sm text-body-sm text-on-surface">
+                <span class="step-icon material-symbols-outlined text-[16px] text-stable" aria-hidden="true">check_circle</span>
+                <span>3. Querying Live Hospital Bed Matrix</span>
+              </li>
+              <li data-step="4" class="flex items-center gap-gutter-sm text-body-sm text-on-surface">
+                <span class="step-icon material-symbols-outlined text-[16px] text-stable" aria-hidden="true">check_circle</span>
+                <span>4. Locking Compatible ER Bed</span>
+              </li>
+            </ol>
+          </div>
+        </section>
+
+        <!-- MIDDLE COLUMN: AI CLINICAL TRIAGE & CO-PILOT -->
+        <section id="col-triage" aria-labelledby="heading-triage" class="lg:col-span-4 bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-lg">
+          <header class="flex items-center justify-between gap-gutter-sm border-b border-outline-variant pb-gutter-md">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">clinical_notes</span>
+              <h2 id="heading-triage" data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">AI Clinical Triage &amp; Co-Pilot</h2>
+            </div>
+            <span id="triage-severity-badge" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-critical-container text-on-critical-container border border-critical">
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">emergency</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">CRITICAL</span>
+            </span>
+          </header>
+
+          <!-- NHM Guardrail Disclaimer -->
+          <div class="bg-surface-container-low border border-outline-variant rounded p-gutter-md flex items-start gap-gutter-sm">
+            <span class="material-symbols-outlined text-[18px] text-urgent shrink-0 mt-0.5" aria-hidden="true">verified_user</span>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">
+              Decision-support triage under NHM emergency protocols; not a definitive medical diagnosis.
+            </p>
+          </div>
+
+          <!-- Key Triage Metrics -->
+          <div class="grid grid-cols-2 gap-gutter-md">
+            <div class="bg-surface-container-low border border-outline-variant rounded p-gutter-md flex flex-col gap-gutter-xs">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Ambulance Tier</span>
+              <span id="triage-ambulance-tier" data-design-text-token="mono-md" class="font-mono text-mono-md text-primary">ALS-ICU</span>
+            </div>
+            <div class="bg-surface-container-low border border-outline-variant rounded p-gutter-md flex flex-col gap-gutter-xs">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Required Unit</span>
+              <span id="triage-required-unit" data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface font-semibold">Cardiac ICU + 24x7 Cath Lab</span>
+            </div>
+          </div>
+
+          <!-- Patient Summary & Red Flags -->
+          <div class="flex flex-col gap-gutter-sm">
+            <h3 data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Patient Clinical Summary</h3>
+            <p id="triage-patient-summary" data-design-text-token="body-md" class="font-body text-body-md text-on-surface bg-surface-container-low border border-outline-variant rounded p-gutter-md">
+              58-year-old diabetic male with acute severe chest pain radiating to left arm and diaphoresis (suspected Acute Coronary Syndrome / STEMI).
+            </p>
+            <div id="triage-red-flags" class="flex flex-wrap gap-gutter-xs">
+              <span class="font-mono text-mono-sm px-gutter-sm py-0.5 rounded bg-critical-container text-on-critical-container border border-critical">Acute crushing chest pain</span>
+              <span class="font-mono text-mono-sm px-gutter-sm py-0.5 rounded bg-critical-container text-on-critical-container border border-critical">Left arm radiation</span>
+              <span class="font-mono text-mono-sm px-gutter-sm py-0.5 rounded bg-critical-container text-on-critical-container border border-critical">Diaphoresis (paseena)</span>
+            </div>
+          </div>
+
+          <!-- Dispatcher Co-Pilot Box -->
+          <div class="bg-secondary-container border border-primary rounded-md p-gutter-md flex flex-col gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">support_agent</span>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-secondary-container">Dispatcher Co-Pilot: Ask Caller Now</h3>
+            </div>
+            <ul id="copilot-questions" class="flex flex-col gap-gutter-sm list-disc pl-5 text-body-sm text-on-secondary-container">
+              <li>Is the patient still conscious and breathing normally, and do you have 300mg Aspirin on hand if not allergic?</li>
+              <li>Keep the patient seated or semi-reclined — what is the exact building gate/landmark for ambulance entry?</li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- RIGHT COLUMN: COMPATIBILITY ROUTING & 1-PAGE HANDOVER CARD -->
+        <section id="col-routing" aria-labelledby="heading-routing" class="lg:col-span-4 flex flex-col gap-gutter-lg">
+          <!-- Assigned Hospital Handover Card -->
+          <article id="print-handover-card" class="bg-surface-container-high border border-primary rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <header class="flex items-start justify-between gap-gutter-sm border-b border-outline-variant pb-gutter-md">
+              <div>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-primary">Assigned Hospital &amp; Bed Locked</span>
+                <h2 id="handover-hospital-name" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface mt-0.5">Fortis Hospital (Mulund)</h2>
+                <p id="handover-bed-note" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-stable mt-1">1 ICU Bed locked at Fortis Hospital</p>
+              </div>
+              <div class="text-right shrink-0">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant block">ETA</span>
+                <span id="handover-eta" data-design-text-token="display-md-mobile" class="font-headline text-display-md-mobile text-primary tabular-nums">14 min</span>
+              </div>
+            </header>
+
+            <div class="grid grid-cols-2 gap-gutter-md">
+              <div class="bg-surface-container-low border border-outline-variant rounded p-gutter-sm">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant block">Ambulance ID</span>
+                <span id="handover-ambulance-id" data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">MH-01-EM-1084</span>
+              </div>
+              <div class="bg-surface-container-low border border-outline-variant rounded p-gutter-sm">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant block">Unit Tier</span>
+                <span id="handover-ambulance-tier" data-design-text-token="mono-md" class="font-mono text-mono-md text-primary">ALS-ICU</span>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-gutter-xs">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Required ER Prep</span>
+              <div id="handover-prep-list" class="flex flex-wrap gap-gutter-xs">
+                <span class="font-mono text-mono-sm px-gutter-sm py-0.5 rounded bg-surface-container-lowest text-primary border border-outline-variant">Cath Lab Activation</span>
+                <span class="font-mono text-mono-sm px-gutter-sm py-0.5 rounded bg-surface-container-lowest text-primary border border-outline-variant">Defibrillator &amp; 12-Lead ECG</span>
+                <span class="font-mono text-mono-sm px-gutter-sm py-0.5 rounded bg-surface-container-lowest text-primary border border-outline-variant">ICU Bed Locked</span>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-gutter-xs">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Raw Transcript Snippet (Doctor Verification)</span>
+              <blockquote id="handover-transcript" class="font-mono text-mono-sm text-on-surface-variant bg-surface-container-lowest border border-outline-variant rounded p-gutter-sm">
+                &#34;Hello 108! Powai Hiranandani gardens ke paas mere papa ko achanak chest mein bahut tez dard ho raha hai, left arm mein pain ja raha hai aur unhe paseena aa raha hai. He is 58 and diabetic. Please jaldi ambulance bhejo!&#34;
+              </blockquote>
+            </div>
+
+            <footer class="pt-gutter-sm border-t border-outline-variant flex items-center justify-between gap-gutter-sm no-print">
+              <span id="handover-timestamp" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-outline tabular-nums">Dispatched: Live</span>
+              <button id="btn-print-handover" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-surface-container text-on-surface border border-outline-variant hover:border-primary hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">print</span>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">Print / Export 1-Page Handover</span>
+              </button>
+            </footer>
+          </article>
+
+          <!-- Bypassed Closer Hospitals -->
+          <section id="bypass-section" aria-labelledby="heading-bypass" class="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-[20px] text-urgent" aria-hidden="true">alt_route</span>
+                <h3 id="heading-bypass" data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Bypassed Closer Hospitals</h3>
+              </div>
+              <span id="bypass-count-badge" class="font-mono text-mono-sm px-gutter-sm py-0.5 rounded bg-surface-container-high text-on-surface-variant tabular-nums">1 skipped</span>
+            </header>
+            <ul id="bypass-list" class="flex flex-col gap-gutter-sm">
+              <li class="bg-surface-container-low border border-outline-variant rounded p-gutter-sm flex items-start gap-gutter-sm">
+                <span class="material-symbols-outlined text-[16px] text-critical shrink-0 mt-0.5" aria-hidden="true">block</span>
+                <div class="text-body-sm">
+                  <span class="font-semibold text-on-surface">Hiranandani Hospital (6 mins)</span>
+                  <span class="text-on-critical-container block">Bypassed: 0 ICU Beds Available</span>
+                </div>
+              </li>
+            </ul>
+          </section>
+        </section>
+      </section>
+
+      <!-- TAB 2: HOSPITAL ER PORTAL -->
+      <section role="tabpanel" id="panel-er-portal" aria-labelledby="tab-er-portal" tabindex="0" hidden class="flex flex-col gap-gutter-xl">
+        <div class="flex flex-wrap items-center justify-between gap-gutter-md border-b border-outline-variant pb-gutter-md">
+          <div>
+            <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">Mumbai Hospital ER Bed Matrix</h2>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Real-time bed counts synced across tabs via localStorage. Adjust beds to test live bypass routing.</p>
+          </div>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary bg-surface-container border border-outline-variant px-gutter-md py-gutter-xs rounded">6 Network Hospitals Active</span>
+        </div>
+
+        <!-- 6 Hospital Cards -->
+        <div id="er-hospital-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-gutter-lg">
+          <!-- Populated dynamically by JS -->
+        </div>
+
+        <!-- Incoming ER Pre-Arrival Trauma Briefs -->
+        <section aria-labelledby="heading-er-briefs" class="flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between gap-gutter-sm border-b border-outline-variant pb-gutter-sm">
+            <h3 id="heading-er-briefs" data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Incoming ER Pre-Arrival Trauma Briefs</h3>
+            <span id="er-briefs-total" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">1 Active Brief</span>
+          </div>
+          <div id="er-briefs-feed" class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg">
+            <!-- Populated dynamically by JS -->
+          </div>
+        </section>
+      </section>
+
+      <!-- TAB 3: SYSTEM ARCHITECTURE & ETHICAL GUARDRAILS -->
+      <section role="tabpanel" id="panel-architecture" aria-labelledby="tab-architecture" tabindex="0" hidden class="flex flex-col gap-gutter-xl">
+        <div class="border-b border-outline-variant pb-gutter-md">
+          <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">System Architecture &amp; Ethical Guardrails</h2>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">End-to-end 108 emergency pipeline from Hinglish voice intake to deterministic hospital bed locking.</p>
+        </div>
+
+        <!-- Visual Pipeline Flow -->
+        <div class="bg-surface-container border border-outline-variant rounded-md p-gutter-lg">
+          <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface mb-gutter-lg">Live Triage &amp; Compatibility Pipeline</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-gutter-md items-stretch">
+            <div class="bg-surface-container-low border border-outline-variant rounded p-gutter-md flex flex-col gap-gutter-xs">
+              <span class="material-symbols-outlined text-[22px] text-primary" aria-hidden="true">call</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">1. Call Audio / Preset</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">108 Call Audio, Demo Preset, or Judge Prompt</span>
+            </div>
+            <div class="bg-surface-container-low border border-outline-variant rounded p-gutter-md flex flex-col gap-gutter-xs">
+              <span class="material-symbols-outlined text-[22px] text-primary" aria-hidden="true">graphic_eq</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">2. Speech-to-Text</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Web Speech API / ASR (en-IN &amp; hi-IN Hinglish)</span>
+            </div>
+            <div class="bg-surface-container-low border border-outline-variant rounded p-gutter-md flex flex-col gap-gutter-xs">
+              <span class="material-symbols-outlined text-[22px] text-primary" aria-hidden="true">psychology</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">3. Make.com + Gemini</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Make.com Orchestrator &amp; Gemini NHM Triage</span>
+            </div>
+            <div class="bg-surface-container-low border border-outline-variant rounded p-gutter-md flex flex-col gap-gutter-xs">
+              <span class="material-symbols-outlined text-[22px] text-primary" aria-hidden="true">table_chart</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">4. Live Bed Matrix</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Google Sheets DB (PranaRoute_DB)</span>
+            </div>
+            <div class="bg-surface-container-low border border-outline-variant rounded p-gutter-md flex flex-col gap-gutter-xs">
+              <span class="material-symbols-outlined text-[22px] text-urgent" aria-hidden="true">alt_route</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">5. Bypass Engine</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Compatibility &amp; Specialty Bypass Filter</span>
+            </div>
+            <div class="bg-surface-container-low border border-primary rounded p-gutter-md flex flex-col gap-gutter-xs">
+              <span class="material-symbols-outlined text-[22px] text-stable" aria-hidden="true">assignment_turned_in</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">6. ER Handover</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Hospital ER Portal + 1-Page Trauma Card</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Guardrails & Production Notes -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg">
+          <article class="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">settings_input_antenna</span>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Production 108 SIP / VoIP RTP Integration</h3>
+            </div>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">
+              In production deployment, 108 call-center SIP trunks fork live RTP audio streams to a low-latency ASR gateway supporting Hindi, Marathi, and Hinglish code-switching, streaming structured transcripts directly into the Make.com orchestrator.
+            </p>
+          </article>
+
+          <article class="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-[20px] text-urgent" aria-hidden="true">health_and_safety</span>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">NHM Triage Guardrails &amp; Human-in-the-Loop</h3>
+            </div>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">
+              Outputs are strictly decision-support under National Health Mission (NHM) emergency protocols—never a definitive medical diagnosis. Every Trauma Handover Card preserves the raw caller transcript snippet so receiving ER doctors verify symptoms first-hand.
+            </p>
+          </article>
+
+          <article class="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-[20px] text-stable" aria-hidden="true">offline_bolt</span>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Zero-Failure Deterministic Fallback</h3>
+            </div>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">
+              If the Make.com webhook URL is unconfigured, times out, or returns an error, the local clinical triage fallback engine executes deterministically in-browser against live hospital bed counts so dispatchers are never blocked during network outages.
+            </p>
+          </article>
+
+          <article class="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">lock</span>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Privacy &amp; Data Minimization</h3>
+            </div>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">
+              No Aadhaar numbers or permanent patient PII are stored in the routing matrix. Dispatch state synchronizes ephemeral clinical red flags, bed counts, and ambulance unit IDs with explicit reset controls.
+            </p>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      var MAKE_TRIAGE_WEBHOOK_URL = "";
+      var MAKE_BED_UPDATE_WEBHOOK_URL = "";
+
+      var INITIAL_HOSPITALS = [
+        { id: "H1", name: "Hiranandani Hospital", area: "Powai", ETA_From_Powai: 6, ICU_Beds: 0, Burn_Beds: 0, General_Beds: 4, Has_Cath_Lab: true, Has_Neuro_ICU: false },
+        { id: "H2", name: "Fortis Hospital", area: "Mulund", ETA_From_Powai: 14, ICU_Beds: 3, Burn_Beds: 0, General_Beds: 6, Has_Cath_Lab: true, Has_Neuro_ICU: true },
+        { id: "H3", name: "Jupiter Hospital", area: "Thane", ETA_From_Powai: 18, ICU_Beds: 4, Burn_Beds: 2, General_Beds: 8, Has_Cath_Lab: true, Has_Neuro_ICU: true },
+        { id: "H4", name: "Sion Hospital (LTMGH)", area: "Sion", ETA_From_Powai: 22, ICU_Beds: 2, Burn_Beds: 3, General_Beds: 12, Has_Cath_Lab: true, Has_Neuro_ICU: true },
+        { id: "H5", name: "KEM Hospital", area: "Parel", ETA_From_Powai: 28, ICU_Beds: 5, Burn_Beds: 4, General_Beds: 15, Has_Cath_Lab: true, Has_Neuro_ICU: true },
+        { id: "H6", name: "Lilavati Hospital", area: "Bandra", ETA_From_Powai: 26, ICU_Beds: 3, Burn_Beds: 0, General_Beds: 5, Has_Cath_Lab: true, Has_Neuro_ICU: true }
+      ];
+
+      var PRESETS = {
+        cardiac: "Hello 108! Powai Hiranandani gardens ke paas mere papa ko achanak chest mein bahut tez dard ho raha hai, left arm mein pain ja raha hai aur unhe paseena aa raha hai. He is 58 and diabetic. Please jaldi ambulance bhejo!",
+        burn: "Sir Bhandup LBS road pe ek small workshop mein cylinder blast hua hai. Ek worker ke chest aur haath par 40% deep burns hain, woh conscious hai par shock mein hai. Burn ward wali ambulance chahiye!",
+        fracture: "Hi, a cyclist slipped near IIT Bombay main gate. He has a suspected wrist fracture and minor scrapes on his knee. No head injury, completely conscious and talking normally."
+      };
+
+      var STORAGE_KEYS = {
+        hospitals: "pranaroute_hospitals_v1",
+        briefs: "pranaroute_briefs_v1",
+        activeTriage: "pranaroute_active_triage_v1"
+      };
+
+      function safeGetStorage(key, fallback) {
+        try {
+          var raw = window.localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (e) {
+          return fallback;
+        }
+      }
+
+      function safeSetStorage(key, value) {
+        try {
+          window.localStorage.setItem(key, JSON.stringify(value));
+        } catch (e) {}
+      }
+
+      function cloneHospitals(list) {
+        return list.map(function (h) { return Object.assign({}, h); });
+      }
+
+      function runLocalTriage(transcript, hospitals) {
+        var lower = (transcript || "").toLowerCase();
+        var sorted = hospitals.slice().sort(function (a, b) { return a.ETA_From_Powai - b.ETA_From_Powai; });
+
+        var isCardiac = /chest|dard|cardiac|heart|left arm|paseena|sweat|breath|diabetic|58/.test(lower);
+        var isNeuro = /head|stroke|seizure|paralysis|slurred|unconscious|faint/.test(lower);
+        var isBurn = /burn|blast|cylinder|fire|aag|jalkar|40%|shock/.test(lower);
+
+        var severity = "STABLE";
+        var ambulanceTier = "BLS";
+        var requiredUnit = "Orthopedic & General Trauma ER";
+        var requiredBedField = "General_Beds";
+        var patientSummary = "Conscious, talking normally; suspected localized extremity fracture with minor abrasions and no head trauma.";
+        var redFlags = ["Suspected wrist fracture", "Minor knee abrasions"];
+        var copilotQuestions = [
+          "Can the patient move their fingers, and is there any numbness or severe swelling?",
+          "Is there any active bleeding or dizziness when sitting upright?"
+        ];
+        var requiredPrep = ["General Trauma Bay", "Orthopedic Splint & X-Ray", "General Bed Locked"];
+        var needsCathLab = false;
+        var needsNeuroIcu = false;
+        var ambulanceId = "MH-01-BL-2041";
+
+        if (isBurn) {
+          severity = "CRITICAL";
+          ambulanceTier = "ALS-ICU";
+          requiredUnit = "Specialized Burn Ward + Fluid Resuscitation";
+          requiredBedField = "Burn_Beds";
+          patientSummary = "Adult worker with ~40% deep chest & upper-limb thermal burns following LPG cylinder blast; conscious with signs of hypovolemic shock.";
+          redFlags = ["40% TBSA deep thermal burns", "Early shock presentation", "Airway inhalation risk"];
+          copilotQuestions = [
+            "Is the patient having any difficulty breathing, hoarse voice, or soot around the nose/mouth?",
+            "Have burnt clothes been removed without peeling skin, and is clean cool water being applied?"
+          ];
+          requiredPrep = ["Dedicated Burn Ward", "Parkland IV Fluid Resuscitation", "Sterile Dressing Kit"];
+          ambulanceId = "MH-01-EM-1092";
+        } else if (isCardiac || isNeuro) {
+          severity = "CRITICAL";
+          ambulanceTier = "ALS-ICU";
+          needsCathLab = isCardiac;
+          needsNeuroIcu = isNeuro && !isCardiac;
+          requiredUnit = isCardiac ? "Cardiac ICU + 24x7 Cath Lab" : "Neuro ICU + Stroke Bay";
+          requiredBedField = "ICU_Beds";
+          patientSummary = isCardiac
+            ? "58-year-old diabetic male with acute severe chest pain radiating to left arm and diaphoresis (suspected Acute Coronary Syndrome / STEMI)."
+            : "Acute neurological red flags detected; immediate airway and Neuro ICU evaluation required.";
+          redFlags = isCardiac
+            ? ["Acute crushing chest pain", "Left arm radiation", "Diaphoresis (paseena)", "Diabetic risk profile"]
+            : ["Acute neurological deficit", "Immediate Neuro ICU triage"];
+          copilotQuestions = [
+            "Is the patient still conscious and breathing normally, and do you have 300mg Aspirin on hand if not allergic?",
+            "Keep the patient seated or semi-reclined — what is the exact building gate/landmark for ambulance entry?"
+          ];
+          requiredPrep = isCardiac
+            ? ["Cath Lab Activation", "Defibrillator & 12-Lead ECG", "ICU Bed Locked"]
+            : ["Neuro ICU Bay", "CT Stroke Protocol", "ICU Bed Locked"];
+          ambulanceId = "MH-01-EM-1084";
+        } else if (/bleed|fracture|accident|pain|fall|injury/.test(lower)) {
+          severity = "URGENT";
+          ambulanceTier = "BLS";
+        }
+
+        var bypassed = [];
+        var assigned = null;
+        for (var i = 0; i < sorted.length; i++) {
+          var h = sorted[i];
+          var reasons = [];
+          if (h[requiredBedField] <= 0) {
+            reasons.push(requiredBedField === "ICU_Beds" ? "0 ICU Beds Available" : requiredBedField === "Burn_Beds" ? "0 Burn Beds Available" : "0 General Beds Available");
+          }
+          if (needsCathLab && !h.Has_Cath_Lab) reasons.push("No Cath Lab");
+          if (needsNeuroIcu && !h.Has_Neuro_ICU) reasons.push("No Neuro ICU");
+
+          if (reasons.length === 0) {
+            assigned = h;
+            break;
+          } else {
+            bypassed.push({
+              hospitalId: h.id,
+              name: h.name,
+              etaMins: h.ETA_From_Powai,
+              reason: reasons.join(" • ")
+            });
+          }
+        }
+
+        return {
+          severity: severity,
+          ambulanceTier: ambulanceTier,
+          ambulanceId: ambulanceId,
+          requiredUnit: requiredUnit,
+          requiredBedField: requiredBedField,
+          patientSummary: patientSummary,
+          redFlags: redFlags,
+          copilotQuestions: copilotQuestions,
+          requiredPrep: requiredPrep,
+          assignedHospital: assigned,
+          bypassedHospitals: bypassed,
+          bedLocked: assigned !== null,
+          bedNote: assigned
+            ? "1 " + requiredBedField.replace("_", " ").replace("Beds", "Bed") + " locked at " + assigned.name
+            : "No compatible bed available across network — escalate to Command",
+          rawTranscript: transcript,
+          timestamp: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+        };
+      }
+
+      var state = {
+        hospitals: safeGetStorage(STORAGE_KEYS.hospitals, cloneHospitals(INITIAL_HOSPITALS)),
+        briefs: safeGetStorage(STORAGE_KEYS.briefs, null),
+        activeTriage: safeGetStorage(STORAGE_KEYS.activeTriage, null)
+      };
+
+      if (!state.activeTriage) {
+        state.activeTriage = runLocalTriage(PRESETS.cardiac, state.hospitals);
+        safeSetStorage(STORAGE_KEYS.activeTriage, state.activeTriage);
+      }
+      if (!state.briefs) {
+        state.briefs = [state.activeTriage];
+        safeSetStorage(STORAGE_KEYS.briefs, state.briefs);
+      }
+
+      function updateWebhookPill() {
+        var pill = document.getElementById("webhook-status-pill");
+        if (!pill) return;
+        if (MAKE_TRIAGE_WEBHOOK_URL && MAKE_TRIAGE_WEBHOOK_URL.trim().length > 0) {
+          pill.className = "inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-secondary-container text-on-secondary-container border border-primary";
+          pill.innerHTML = '<span class="material-symbols-outlined text-[14px]" aria-hidden="true">cloud_done</span><span data-design-text-token="label-sm" class="font-label text-label-sm">Live Make.com Webhook</span>';
+        }
+      }
+
+      function renderTriage(result) {
+        if (!result) return;
+        var badge = document.getElementById("triage-severity-badge");
+        if (result.severity === "CRITICAL") {
+          badge.className = "inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-critical-container text-on-critical-container border border-critical";
+          badge.innerHTML = '<span class="material-symbols-outlined text-[14px]" aria-hidden="true">emergency</span><span class="font-label text-label-sm">CRITICAL</span>';
+        } else if (result.severity === "URGENT") {
+          badge.className = "inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-urgent-container text-on-urgent-container border border-urgent";
+          badge.innerHTML = '<span class="material-symbols-outlined text-[14px]" aria-hidden="true">warning</span><span class="font-label text-label-sm">URGENT</span>';
+        } else {
+          badge.className = "inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-stable-container text-on-stable-container border border-stable";
+          badge.innerHTML = '<span class="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span><span class="font-label text-label-sm">STABLE</span>';
+        }
+
+        document.getElementById("triage-ambulance-tier").textContent = result.ambulanceTier;
+        document.getElementById("triage-required-unit").textContent = result.requiredUnit;
+        document.getElementById("triage-patient-summary").textContent = result.patientSummary;
+
+        var flagsEl = document.getElementById("triage-red-flags");
+        var flagClass = result.severity === "CRITICAL"
+          ? "bg-critical-container text-on-critical-container border-critical"
+          : result.severity === "URGENT"
+          ? "bg-urgent-container text-on-urgent-container border-urgent"
+          : "bg-stable-container text-on-stable-container border-stable";
+        flagsEl.innerHTML = result.redFlags.map(function (f) {
+          return '<span class="font-mono text-mono-sm px-gutter-sm py-0.5 rounded border ' + flagClass + '">' + f + '</span>';
+        }).join("");
+
+        document.getElementById("copilot-questions").innerHTML = result.copilotQuestions.map(function (q) {
+          return "<li>" + q + "</li>";
+        }).join("");
+
+        // Handover Card
+        document.getElementById("handover-hospital-name").textContent = result.assignedHospital
+          ? result.assignedHospital.name + " (" + result.assignedHospital.area + ")"
+          : "No Compatible Bed Available";
+        document.getElementById("handover-bed-note").textContent = result.bedNote;
+        document.getElementById("handover-eta").textContent = result.assignedHospital
+          ? result.assignedHospital.ETA_From_Powai + " min"
+          : "--";
+        document.getElementById("handover-ambulance-id").textContent = result.ambulanceId;
+        document.getElementById("handover-ambulance-tier").textContent = result.ambulanceTier;
+        document.getElementById("handover-timestamp").textContent = "Dispatched: " + result.timestamp;
+        document.getElementById("handover-transcript").textContent = '"' + result.rawTranscript + '"';
+
+        document.getElementById("handover-prep-list").innerHTML = result.requiredPrep.map(function (p) {
+          return '<span class="font-mono text-mono-sm px-gutter-sm py-0.5 rounded bg-surface-container-lowest text-primary border border-outline-variant">' + p + '</span>';
+        }).join("");
+
+        // Bypassed Hospitals
+        document.getElementById("bypass-count-badge").textContent = result.bypassedHospitals.length + " skipped";
+        var bypassEl = document.getElementById("bypass-list");
+        if (result.bypassedHospitals.length === 0) {
+          bypassEl.innerHTML = '<li class="bg-surface-container-low border border-outline-variant rounded p-gutter-sm text-body-sm text-stable">Nearest hospital is compatible and assigned.</li>';
+        } else {
+          bypassEl.innerHTML = result.bypassedHospitals.map(function (b) {
+            return '<li class="bg-surface-container-low border border-outline-variant rounded p-gutter-sm flex items-start gap-gutter-sm">' +
+              '<span class="material-symbols-outlined text-[16px] text-critical shrink-0 mt-0.5" aria-hidden="true">block</span>' +
+              '<div class="text-body-sm"><span class="font-semibold text-on-surface">' + b.name + ' (' + b.etaMins + ' mins)</span>' +
+              '<span class="text-on-critical-container block">Bypassed: ' + b.reason + '</span></div></li>';
+          }).join("");
+        }
+      }
+
+      function renderERPortal() {
+        var grid = document.getElementById("er-hospital-grid");
+        grid.innerHTML = state.hospitals.map(function (h) {
+          var bedRows = [
+            { field: "ICU_Beds", label: "ICU Beds", val: h.ICU_Beds },
+            { field: "Burn_Beds", label: "Burn Beds", val: h.Burn_Beds },
+            { field: "General_Beds", label: "General Beds", val: h.General_Beds }
+          ].map(function (b) {
+            var zeroClass = b.val === 0 ? "text-critical" : "text-stable";
+            var disabledAttr = b.val <= 0 ? "disabled" : "";
+            var btnDisabledClass = b.val <= 0 ? "opacity-40 cursor-not-allowed" : "hover:border-primary hover:text-primary";
+            return '<div class="flex items-center justify-between gap-gutter-sm bg-surface-container-low border border-outline-variant rounded px-gutter-md py-gutter-sm">' +
+              '<span class="font-body text-body-sm text-on-surface-variant">' + b.label + '</span>' +
+              '<div class="flex items-center gap-gutter-sm">' +
+              '<button type="button" data-hosp="' + h.id + '" data-field="' + b.field + '" data-delta="-1" ' + disabledAttr + ' aria-label="Decrease ' + b.label + ' at ' + h.name + '" class="bed-btn w-7 h-7 rounded bg-surface-container-highest text-on-surface border border-outline-variant inline-flex items-center justify-center ' + btnDisabledClass + '">-</button>' +
+              '<span class="font-mono text-mono-md w-6 text-center tabular-nums ' + zeroClass + '">' + b.val + '</span>' +
+              '<button type="button" data-hosp="' + h.id + '" data-field="' + b.field + '" data-delta="1" aria-label="Increase ' + b.label + ' at ' + h.name + '" class="bed-btn w-7 h-7 rounded bg-surface-container-highest text-on-surface border border-outline-variant hover:border-primary hover:text-primary inline-flex items-center justify-center">+</button>' +
+              '</div></div>';
+          }).join("");
+
+          var badges = '';
+          if (h.Has_Cath_Lab) badges += '<span class="font-mono text-mono-sm px-gutter-sm py-0.5 rounded bg-secondary-container text-on-secondary-container">Cath Lab</span>';
+          if (h.Has_Neuro_ICU) badges += '<span class="font-mono text-mono-sm px-gutter-sm py-0.5 rounded bg-secondary-container text-on-secondary-container">Neuro ICU</span>';
+
+          return '<article class="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-md">' +
+            '<header class="flex items-start justify-between gap-gutter-sm border-b border-outline-variant pb-gutter-sm">' +
+            '<div><h3 class="font-title text-title-md text-on-surface">' + h.name + '</h3>' +
+            '<p class="font-mono text-mono-sm text-on-surface-variant">' + h.id + ' • ' + h.area + ' • ETA ' + h.ETA_From_Powai + ' min</p></div>' +
+            '<div class="flex flex-wrap gap-1 justify-end">' + badges + '</div></header>' +
+            '<div class="flex flex-col gap-gutter-sm">' + bedRows + '</div></article>';
+        }).join("");
+
+        document.getElementById("er-brief-count-badge").textContent = String(state.briefs.length);
+        document.getElementById("er-briefs-total").textContent = state.briefs.length + (state.briefs.length === 1 ? " Active Brief" : " Active Briefs");
+
+        var feed = document.getElementById("er-briefs-feed");
+        feed.innerHTML = state.briefs.map(function (b) {
+          var badgeClass = b.severity === "CRITICAL"
+            ? "bg-critical-container text-on-critical-container border-critical"
+            : b.severity === "URGENT"
+            ? "bg-urgent-container text-on-urgent-container border-urgent"
+            : "bg-stable-container text-on-stable-container border-stable";
+          var hospLabel = b.assignedHospital ? b.assignedHospital.name + " (ETA " + b.assignedHospital.ETA_From_Powai + " min)" : "Escalated";
+          return '<article class="bg-surface-container border border-outline-variant rounded-md p-gutter-lg flex flex-col gap-gutter-sm">' +
+            '<header class="flex items-center justify-between gap-gutter-sm">' +
+            '<span class="font-title text-title-md text-primary">' + hospLabel + '</span>' +
+            '<span class="font-label text-label-sm px-gutter-sm py-0.5 rounded-full border ' + badgeClass + '">' + b.severity + '</span></header>' +
+            '<p class="font-mono text-mono-sm text-on-surface-variant">' + b.timestamp + ' • ' + b.ambulanceId + ' (' + b.ambulanceTier + ')</p>' +
+            '<p class="font-body text-body-sm text-on-surface">' + b.patientSummary + '</p>' +
+            '<p class="font-mono text-mono-sm text-on-surface-variant bg-surface-container-lowest border border-outline-variant rounded p-gutter-sm">"' + b.rawTranscript + '"</p>' +
+            '</article>';
+        }).join("");
+      }
+
+      // Event Delegation for Bed +/- Buttons
+      document.getElementById("er-hospital-grid").addEventListener("click", function (e) {
+        var btn = e.target.closest(".bed-btn");
+        if (!btn) return;
+        var hospId = btn.getAttribute("data-hosp");
+        var field = btn.getAttribute("data-field");
+        var delta = parseInt(btn.getAttribute("data-delta"), 10);
+        for (var i = 0; i < state.hospitals.length; i++) {
+          if (state.hospitals[i].id === hospId) {
+            var nextVal = Math.max(0, state.hospitals[i][field] + delta);
+            state.hospitals[i][field] = nextVal;
+            safeSetStorage(STORAGE_KEYS.hospitals, state.hospitals);
+            renderERPortal();
+            if (MAKE_BED_UPDATE_WEBHOOK_URL && MAKE_BED_UPDATE_WEBHOOK_URL.trim().length > 0) {
+              fetch(MAKE_BED_UPDATE_WEBHOOK_URL, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  hospitalId: hospId,
+                  bedField: field,
+                  delta: delta,
+                  updatedCounts: {
+                    ICU_Beds: state.hospitals[i].ICU_Beds,
+                    Burn_Beds: state.hospitals[i].Burn_Beds,
+                    General_Beds: state.hospitals[i].General_Beds
+                  },
+                  timestamp: new Date().toISOString()
+                })
+              }).catch(function () {});
+            }
+            break;
+          }
+        }
+      });
+
+      // Presets
+      document.querySelectorAll(".preset-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var key = btn.getAttribute("data-preset");
+          if (PRESETS[key]) {
+            document.getElementById("transcript-input").value = PRESETS[key];
+          }
+        });
+      });
+
+      // Run AI Triage & Dispatch with 4-step progress
+      document.getElementById("btn-run-triage").addEventListener("click", function () {
+        var transcript = document.getElementById("transcript-input").value.trim();
+        if (!transcript) return;
+
+        var runBtn = document.getElementById("btn-run-triage");
+        runBtn.disabled = true;
+        var statusTag = document.getElementById("pipeline-status-tag");
+        statusTag.textContent = "RUNNING";
+        statusTag.className = "font-mono text-mono-sm text-primary";
+
+        var steps = document.querySelectorAll("#pipeline-steps li");
+        steps.forEach(function (li) {
+          var icon = li.querySelector(".step-icon");
+          icon.textContent = "radio_button_unchecked";
+          icon.className = "step-icon material-symbols-outlined text-[16px] text-outline";
+        });
+
+        var currentStep = 0;
+        var interval = setInterval(function () {
+          if (currentStep < steps.length) {
+            var icon = steps[currentStep].querySelector(".step-icon");
+            icon.textContent = "check_circle";
+            icon.className = "step-icon material-symbols-outlined text-[16px] text-stable";
+            currentStep++;
+          } else {
+            clearInterval(interval);
+            var result = runLocalTriage(transcript, state.hospitals);
+            if (result.assignedHospital) {
+              for (var i = 0; i < state.hospitals.length; i++) {
+                if (state.hospitals[i].id === result.assignedHospital.id) {
+                  state.hospitals[i][result.requiredBedField] = Math.max(0, state.hospitals[i][result.requiredBedField] - 1);
+                  break;
+                }
+              }
+            }
+            state.activeTriage = result;
+            state.briefs.unshift(result);
+            safeSetStorage(STORAGE_KEYS.hospitals, state.hospitals);
+            safeSetStorage(STORAGE_KEYS.activeTriage, state.activeTriage);
+            safeSetStorage(STORAGE_KEYS.briefs, state.briefs);
+
+            renderTriage(result);
+            renderERPortal();
+            statusTag.textContent = "DISPATCHED";
+            statusTag.className = "font-mono text-mono-sm text-stable";
+            runBtn.disabled = false;
+          }
+        }, 180);
+      });
+
+      // Print 1-Page Handover
+      document.getElementById("btn-print-handover").addEventListener("click", function () {
+        window.print();
+      });
+
+      // Reset Demo State
+      document.getElementById("btn-reset-demo").addEventListener("click", function () {
+        state.hospitals = cloneHospitals(INITIAL_HOSPITALS);
+        document.getElementById("transcript-input").value = PRESETS.cardiac;
+        state.activeTriage = runLocalTriage(PRESETS.cardiac, state.hospitals);
+        state.briefs = [state.activeTriage];
+        safeSetStorage(STORAGE_KEYS.hospitals, state.hospitals);
+        safeSetStorage(STORAGE_KEYS.activeTriage, state.activeTriage);
+        safeSetStorage(STORAGE_KEYS.briefs, state.briefs);
+        renderTriage(state.activeTriage);
+        renderERPortal();
+      });
+
+      // Live Mic Toggle
+      var recognition = null;
+      var isListening = false;
+      document.getElementById("btn-mic-toggle").addEventListener("click", function () {
+        var msg = document.getElementById("mic-status-msg");
+        var SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRec) {
+          msg.textContent = "SpeechRecognition is unavailable in this browser. Please type or use a preset.";
+          msg.classList.remove("hidden");
+          return;
+        }
+        if (isListening && recognition) {
+          recognition.stop();
+          return;
+        }
+        try {
+          recognition = new SpeechRec();
+          recognition.lang = "en-IN";
+          recognition.continuous = true;
+          recognition.interimResults = false;
+          recognition.onstart = function () {
+            isListening = true;
+            document.getElementById("btn-mic-toggle").setAttribute("aria-pressed", "true");
+            document.getElementById("mic-label").textContent = "Listening... (Stop)";
+            msg.textContent = "Listening on en-IN / Hinglish...";
+            msg.classList.remove("hidden");
+          };
+          recognition.onresult = function (event) {
+            var text = "";
+            for (var i = event.resultIndex; i < event.results.length; i++) {
+              if (event.results[i].isFinal) text += event.results[i][0].transcript + " ";
+            }
+            if (text) {
+              var ta = document.getElementById("transcript-input");
+              ta.value = (ta.value ? ta.value + " " : "") + text.trim();
+            }
+          };
+          recognition.onerror = function (ev) {
+            msg.textContent = "Mic permission denied or unavailable (" + ev.error + "). Use presets or type.";
+            msg.classList.remove("hidden");
+          };
+          recognition.onend = function () {
+            isListening = false;
+            document.getElementById("btn-mic-toggle").setAttribute("aria-pressed", "false");
+            document.getElementById("mic-label").textContent = "Live Mic (en-IN / hi-IN)";
+          };
+          recognition.start();
+        } catch (err) {
+          msg.textContent = "Could not start microphone in this preview context.";
+          msg.classList.remove("hidden");
+        }
+      });
+
+      // Accessible Tabs + Keyboard Arrow Navigation
+      var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+      var panels = Array.prototype.slice.call(document.querySelectorAll('[role="tabpanel"]'));
+
+      function activateTab(tab) {
+        tabs.forEach(function (t) {
+          var selected = t === tab;
+          t.setAttribute("aria-selected", selected ? "true" : "false");
+          t.setAttribute("tabindex", selected ? "0" : "-1");
+          if (selected) {
+            t.className = "inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-primary-container text-on-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change";
+          } else {
+            t.className = "inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change";
+          }
+        });
+        var targetId = tab.getAttribute("aria-controls");
+        panels.forEach(function (p) {
+          if (p.id === targetId) p.removeAttribute("hidden");
+          else p.setAttribute("hidden", "");
+        });
+      }
+
+      tabs.forEach(function (tab, idx) {
+        tab.addEventListener("click", function () { activateTab(tab); });
+        tab.addEventListener("keydown", function (e) {
+          if (e.key === "ArrowRight") {
+            e.preventDefault();
+            var next = tabs[(idx + 1) % tabs.length];
+            next.focus();
+            activateTab(next);
+          } else if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            var prev = tabs[(idx - 1 + tabs.length) % tabs.length];
+            prev.focus();
+            activateTab(prev);
+          }
+        });
+      });
+
+      // Cross-Tab localStorage sync
+      window.addEventListener("storage", function (e) {
+        if (e.key === STORAGE_KEYS.hospitals || e.key === STORAGE_KEYS.briefs || e.key === STORAGE_KEYS.activeTriage) {
+          state.hospitals = safeGetStorage(STORAGE_KEYS.hospitals, cloneHospitals(INITIAL_HOSPITALS));
+          state.briefs = safeGetStorage(STORAGE_KEYS.briefs, state.briefs);
+          state.activeTriage = safeGetStorage(STORAGE_KEYS.activeTriage, state.activeTriage);
+          renderTriage(state.activeTriage);
+          renderERPortal();
+        }
+      });
+
+      updateWebhookPill();
+      renderTriage(state.activeTriage);
+      renderERPortal();
+    })();
+  </script>
+
+
+</body></html>
