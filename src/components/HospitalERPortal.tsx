@@ -42,7 +42,7 @@ function HandoverTransitStatus({
   simProgress: number;
   prefersReducedMotion: boolean;
 }) {
-  const etaMins = brief.assignedHospital?.ETA_From_Powai ?? null;
+  const etaMins = brief.assignedEtaMins ?? brief.assignedHospital?.ETA_From_Powai ?? null;
   const effectiveProgress = isLiveActive
     ? prefersReducedMotion
       ? etaMins !== null
@@ -275,7 +275,7 @@ export function HospitalERPortal({
                 >
                   <header className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[12px] leading-[16px] font-semibold text-on-surface tabular-nums">
-                      {b.ambulanceId} ({b.ambulanceTier}) · ETA {selectedHospital.ETA_From_Powai} min
+                      {b.ambulanceId} ({b.ambulanceTier}) · ETA {b.assignedEtaMins ?? selectedHospital.ETA_From_Powai} min
                     </span>
                     <span
                       className={`font-label text-[11px] leading-[14px] font-semibold px-2 py-0.5 rounded-sm border shrink-0 ${getSeverityBadgeClass(
@@ -597,8 +597,9 @@ export function HospitalERPortal({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
           {briefs.map((b) => {
             const assigned = b.assignedHospital;
+            const eta = b.assignedEtaMins ?? assigned?.ETA_From_Powai;
             const hospLabel = assigned
-              ? `${assigned.name} (ETA ${assigned.ETA_From_Powai} min)`
+              ? `${assigned.name} (ETA ${eta} min)`
               : 'Escalated to Command';
 
             return (

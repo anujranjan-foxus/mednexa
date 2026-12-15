@@ -9,12 +9,14 @@ import {
   MessageSquare,
   Mic,
   Phone,
+  RefreshCw,
   Send,
   ShieldAlert,
   Square,
   Stethoscope,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import type { StreamPartialPreview } from '../config/webhooks';
 import { DEMO_PRESETS } from '../data/pranaData';
 import type { TriageResult } from '../types/triage';
 
@@ -59,17 +61,19 @@ interface SpeechRecognitionWindow extends Window {
 interface DispatchConsoleProps {
   transcript: string;
   onChangeTranscript: (val: string) => void;
-  activeTriage: TriageResult;
+  activeTriage: TriageResult | null;
   pipelineStep: number;
   pipelineStatus: 'READY' | 'RUNNING' | 'DISPATCHED';
+  livePreview: StreamPartialPreview | null;
+  triageError: string | null;
   onRunTriage: (transcript: string) => void;
   onSendErPrepOverview: (triageId: string) => void;
 }
 
 const PIPELINE_LABELS = [
-  '1. Clinical Red Flag Extraction',
-  '2. NHM Protocol Classification',
-  '3. Hospital Bed Matrix Lookup',
+  '1. Red Flag Extraction',
+  '2. Clinical Classification',
+  '3. Near-Far Bed Lookup',
   '4. ER Bed Allocation',
 ];
 
@@ -92,6 +96,8 @@ export function DispatchConsole({
   activeTriage,
   pipelineStep,
   pipelineStatus,
+  livePreview,
+  triageError,
   onRunTriage,
   onSendErPrepOverview,
 }: DispatchConsoleProps) {
@@ -400,28 +406,39 @@ export function DispatchConsole({
     }
   };
 
-  const isInvalid = activeTriage.severity === 'INVALID';
-  const canSendErPrep = Boolean(activeTriage.assignedHospital) && !isInvalid;
+  const isRunning = pipelineStatus === 'RUNNING';
+  const displaySeverity =
+    (isRunning && livePreview?.severity ? livePreview.severity : activeTriage?.severity) || 'PENDING';
+  const isInvalid = displaySeverity === 'INVALID';
+  const canSendErPrep = Boolean(activeTriage?.assignedHospital) && !isInvalid && !isRunning;
+
+  const assignedEta =
+    activeTriage?.assignedEtaMins ?? activeTriage?.assignedHospital?.ETA_From_Powai ?? null;
 
   const severityBadgeClass =
-    activeTriage.severity === 'CRITICAL'
+    displaySeverity === 'CRITICAL'
       ? 'bg-critical-container text-on-critical-container border-critical'
-      : activeTriage.severity === 'URGENT'
+      : displaySeverity === 'URGENT'
       ? 'bg-urgent-container text-on-urgent-container border-urgent'
-      : activeTriage.severity === 'INVALID'
+      : displaySeverity === 'INVALID' || displaySeverity === 'PENDING'
       ? 'bg-surface-container-low text-on-surface border-outline'
       : 'bg-stable-container text-on-stable-container border-stable';
 
   const flagBadgeClass =
-    activeTriage.severity === 'CRITICAL'
+    displaySeverity === 'CRITICAL'
       ? 'bg-critical-container text-on-critical-container border-critical/40'
-      : activeTriage.severity === 'URGENT'
+      : displaySeverity === 'URGENT'
       ? 'bg-urgent-container text-on-urgent-container border-urgent/40'
-      : activeTriage.severity === 'INVALID'
+      : displaySeverity === 'INVALID' || displaySeverity === 'PENDING'
       ? 'bg-surface-container-low text-on-surface-variant border-outline-variant'
       : 'bg-stable-container text-on-stable-container border-stable/40';
 
-  const isRunning = pipelineStatus === 'RUNNING';
+  const displayedCategory =
+    (isRunning && livePreview?.conditionCategory) || activeTriage?.conditionCategory || null;
+  const displayedSummary =
+    (isRunning && livePreview?.patientSummary) ||
+    activeTriage?.patientSummary ||
+    (isRunning ? 'Streaming live clinical assessment from Gemini...' : 'Enter caller transcript to run live AI triage.');
 
   return (
     <section
@@ -429,18 +446,18 @@ export function DispatchConsole({
       id="panel-dispatch"
       aria-labelledby="tab-dispatch"
       tabIndex={0}
-      className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch"
+      className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch lg:h-full lg:min-h-0"
     >
       {/* LEFT COLUMN: EMERGENCY CALL INTAKE */}
       <section
         id="col-intake"
         aria-labelledby="heading-intake"
-        className="no-print lg:col-span-4 bg-surface-container border border-outline-variant rounded-md p-3.5 flex flex-col gap-3"
+        className="no-print lg:col-span-4 bg-surface-container border border-outline-variant rounded-md p-3 flex flex-col gap-2 lg:min-h-0 lg:overflow-hidden"
       >
-        <header className="flex items-center justify-between gap-2 border-b border-outline-variant pb-2.5">
+        <header className="flex items-center justify-between gap-2 border-b border-outline-variant pb-2 shrink-0">
           <div className="flex items-center gap-2">
             <Phone className="w-4 h-4 text-on-surface-variant shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <h2 id="heading-intake" className="font-headline text-[19px] leading-[24px] font-bold text-on-surface">
+            <h2 id="heading-intake" className="font-headline text-[18px] leading-[22px] font-bold text-on-surface">
               Emergency Call Intake
             </h2>
           </div>
@@ -450,7 +467,7 @@ export function DispatchConsole({
             aria-pressed={isListening}
             disabled={isTranscribing}
             onClick={handleMicToggle}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] rounded-sm border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface whitespace-nowrap cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 min-h-[30px] rounded-sm border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface whitespace-nowrap cursor-pointer ${
               isListening
                 ? 'bg-critical-container text-on-critical-container border-critical'
                 : 'bg-surface-container-low text-on-surface border-outline-variant hover:bg-surface-container-highest'
@@ -473,19 +490,19 @@ export function DispatchConsole({
 
         {(isListening || isTranscribing || micStatusMsg) && (
           <div
-            className="bg-surface-container-low border border-outline-variant rounded-sm p-2.5 flex flex-col gap-1.5"
+            className="bg-surface-container-low border border-outline-variant rounded-sm p-2 flex flex-col gap-1 shrink-0"
             role="status"
             aria-live="polite"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[12px] leading-[16px] text-on-surface-variant">
+              <span className="font-mono text-[11px] leading-[15px] text-on-surface-variant truncate">
                 {micStatusMsg || 'Ready'}
               </span>
               <div className="inline-flex items-center gap-1 shrink-0" role="group" aria-label="Speech language">
                 <button
                   type="button"
                   onClick={() => handleLanguageSwitch('en-IN')}
-                  className={`px-2 py-0.5 rounded-sm font-mono text-[11px] font-semibold border cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-on-surface ${
+                  className={`px-1.5 py-0.5 rounded-sm font-mono text-[11px] font-semibold border cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-on-surface ${
                     micLang === 'en-IN'
                       ? 'bg-primary-container text-on-primary-container border-primary-container'
                       : 'bg-surface-container text-on-surface-variant border-outline-variant'
@@ -496,7 +513,7 @@ export function DispatchConsole({
                 <button
                   type="button"
                   onClick={() => handleLanguageSwitch('hi-IN')}
-                  className={`px-2 py-0.5 rounded-sm font-mono text-[11px] font-semibold border cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-on-surface ${
+                  className={`px-1.5 py-0.5 rounded-sm font-mono text-[11px] font-semibold border cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-on-surface ${
                     micLang === 'hi-IN'
                       ? 'bg-primary-container text-on-primary-container border-primary-container'
                       : 'bg-surface-container text-on-surface-variant border-outline-variant'
@@ -508,7 +525,7 @@ export function DispatchConsole({
             </div>
 
             {isListening && (
-              <div className="w-full h-1.5 bg-surface-container-highest overflow-hidden" aria-hidden="true">
+              <div className="w-full h-1 bg-surface-container-highest overflow-hidden" aria-hidden="true">
                 <div
                   className="h-full bg-on-surface transition-transform duration-75 origin-left"
                   style={{ transform: `scaleX(${Math.max(0.05, audioLevel / 100)})` }}
@@ -517,7 +534,7 @@ export function DispatchConsole({
             )}
 
             {interimText && (
-              <p className="font-body text-[12px] leading-[17px] text-on-surface italic">
+              <p className="font-body text-[11px] leading-[15px] text-on-surface italic truncate">
                 &ldquo;{interimText}...&rdquo;
               </p>
             )}
@@ -525,11 +542,11 @@ export function DispatchConsole({
         )}
 
         {/* 3 Reference Scenarios */}
-        <div className="flex flex-col gap-1.5">
-          <span className="font-label text-[12px] leading-[16px] font-semibold text-on-surface-variant">
-            Reference Scenarios (Mumbai 108)
+        <div className="flex flex-col gap-1 shrink-0">
+          <span className="font-label text-[11px] leading-[14px] font-semibold text-on-surface-variant">
+            Reference Scenarios (Mumbai 108 — Click to Run Live AI)
           </span>
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1">
             {DEMO_PRESETS.map((preset) => {
               const isSelected = transcript.trim() === preset.transcript.trim();
               const tagClass =
@@ -543,18 +560,21 @@ export function DispatchConsole({
                 <button
                   key={preset.key}
                   type="button"
-                  onClick={() => onChangeTranscript(preset.transcript)}
-                  className={`text-left px-3 py-2.5 rounded-sm bg-surface-container-low border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface flex items-center justify-between gap-2 cursor-pointer ${
+                  onClick={() => {
+                    onChangeTranscript(preset.transcript);
+                    onRunTriage(preset.transcript);
+                  }}
+                  className={`text-left px-2.5 py-1.5 rounded-sm bg-surface-container-low border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface flex items-center justify-between gap-2 cursor-pointer ${
                     isSelected
                       ? 'border-on-surface bg-surface-container-highest'
                       : 'border-outline-variant hover:border-outline'
                   }`}
                 >
-                  <span className="font-label text-[13px] leading-[18px] font-semibold text-on-surface">
+                  <span className="font-label text-[13px] leading-[17px] font-semibold text-on-surface truncate">
                     {preset.label}
                   </span>
                   <span
-                    className={`font-mono text-[11px] leading-[14px] font-semibold border px-2 py-0.5 rounded-sm shrink-0 tabular-nums ${tagClass}`}
+                    className={`font-mono text-[10px] leading-[13px] font-semibold border px-1.5 py-0.5 rounded-sm shrink-0 tabular-nums ${tagClass}`}
                   >
                     {preset.tag}
                   </span>
@@ -565,11 +585,11 @@ export function DispatchConsole({
         </div>
 
         {/* Editable Transcript */}
-        <div className="flex-1 flex flex-col gap-1.5 min-h-[135px]">
-          <div className="flex items-center justify-between gap-2">
+        <div className="flex-1 flex flex-col gap-1 min-h-[76px]">
+          <div className="flex items-center justify-between gap-2 shrink-0">
             <label
               htmlFor="transcript-input"
-              className="font-label text-[12px] leading-[16px] font-semibold text-on-surface-variant"
+              className="font-label text-[11px] leading-[14px] font-semibold text-on-surface-variant"
             >
               Caller Transcript (English / Hindi / Hinglish)
             </label>
@@ -577,7 +597,7 @@ export function DispatchConsole({
               <button
                 type="button"
                 onClick={() => onChangeTranscript('')}
-                className="font-label text-[12px] leading-[16px] font-semibold text-on-surface-variant hover:text-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-on-surface rounded-sm px-1.5 cursor-pointer"
+                className="font-label text-[11px] leading-[14px] font-semibold text-on-surface-variant hover:text-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-on-surface rounded-sm px-1 cursor-pointer"
               >
                 Clear
               </button>
@@ -585,59 +605,64 @@ export function DispatchConsole({
           </div>
           <textarea
             id="transcript-input"
-            rows={4}
             value={transcript}
             onChange={(e) => onChangeTranscript(e.target.value)}
-            placeholder="Record via Live Mic, select a reference scenario, or enter caller transcript."
-            className="flex-1 w-full min-h-[115px] rounded-sm bg-surface-container-lowest border border-outline-variant text-on-surface font-body text-[14px] leading-[21px] p-3 focus:border-on-surface focus:outline-none resize-none"
+            onKeyDown={(e) => {
+              if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && transcript.trim()) {
+                e.preventDefault();
+                onRunTriage(transcript.trim());
+              }
+            }}
+            placeholder="Record via Live Mic, select a scenario, or enter caller transcript (Ctrl+Enter to dispatch)."
+            className="flex-1 w-full min-h-[70px] rounded-sm bg-surface-container-lowest border border-outline-variant text-on-surface font-body text-[13.5px] leading-[19px] p-2.5 focus:border-on-surface focus:outline-none resize-none"
           />
         </div>
 
         {/* Primary Dispatch Action */}
         <button
           type="button"
-          disabled={isRunning || !transcript.trim()}
+          disabled={!transcript.trim()}
           onClick={() => onRunTriage(transcript.trim())}
-          className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-sm bg-primary-container text-on-primary-container hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface cursor-pointer"
+          className="w-full shrink-0 inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-sm bg-primary-container text-on-primary-container hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface cursor-pointer"
         >
-          <Stethoscope className="w-4.5 h-4.5" strokeWidth={1.75} aria-hidden="true" />
-          <span className="font-label text-[14px] leading-[20px] font-semibold">
-            {isRunning ? 'Processing Triage & Bed Allocation...' : 'Run Triage & Dispatch'}
+          <Stethoscope className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+          <span className="font-label text-[13.5px] leading-[18px] font-semibold">
+            {isRunning ? 'Streaming Live AI Triage...' : 'Run Live AI Triage & Dispatch'}
           </span>
         </button>
 
-        {/* 4-Step Pipeline Status */}
+        {/* 4-Step Pipeline Status (Compact 2x2) */}
         <div
-          className="bg-surface-container-low border border-outline-variant rounded-sm p-3 flex flex-col gap-1.5"
+          className="bg-surface-container-low border border-outline-variant rounded-sm p-2.5 flex flex-col gap-1.5 shrink-0"
           aria-live="polite"
         >
           <div className="flex items-center justify-between">
-            <span className="font-label text-[12px] leading-[16px] font-semibold text-on-surface-variant">
-              Dispatch Pipeline
+            <span className="font-label text-[11px] leading-[14px] font-semibold text-on-surface-variant">
+              Live Dispatch Pipeline
             </span>
             <span
-              className={`font-mono text-[12px] leading-[16px] font-semibold tabular-nums ${
+              className={`font-mono text-[11px] leading-[14px] font-semibold tabular-nums ${
                 pipelineStatus === 'RUNNING' ? 'text-urgent' : 'text-stable'
               }`}
             >
               {pipelineStatus}
             </span>
           </div>
-          <ol className="grid grid-cols-1 gap-1">
+          <ol className="grid grid-cols-2 gap-x-2 gap-y-1">
             {PIPELINE_LABELS.map((label, idx) => {
               const stepNum = idx + 1;
-              const isDone = pipelineStatus !== 'RUNNING' || pipelineStep >= stepNum;
+              const isDone = pipelineStatus !== 'RUNNING' ? Boolean(activeTriage) : pipelineStep >= stepNum;
               return (
                 <li
                   key={label}
-                  className="flex items-center gap-2 text-[13px] leading-[18px] text-on-surface tabular-nums"
+                  className="flex items-center gap-1.5 text-[12px] leading-[16px] text-on-surface tabular-nums truncate"
                 >
                   {isDone ? (
-                    <CheckCircle2 className="w-4 h-4 text-stable shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-stable shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   ) : (
-                    <Circle className="w-4 h-4 text-outline shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <Circle className="w-3.5 h-3.5 text-outline shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   )}
-                  <span>{label}</span>
+                  <span className="truncate">{label}</span>
                 </li>
               );
             })}
@@ -649,132 +674,170 @@ export function DispatchConsole({
       <section
         id="col-triage"
         aria-labelledby="heading-triage"
-        className="no-print lg:col-span-4 bg-surface-container border border-outline-variant rounded-md p-3.5 flex flex-col gap-3"
+        className="no-print lg:col-span-4 bg-surface-container border border-outline-variant rounded-md p-3 flex flex-col gap-2 lg:min-h-0 lg:overflow-hidden"
       >
-        <header className="flex items-center justify-between gap-2 border-b border-outline-variant pb-2.5">
-          <div className="flex items-center gap-2">
+        <header className="flex items-center justify-between gap-2 border-b border-outline-variant pb-2 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
             <ClipboardList className="w-4 h-4 text-on-surface-variant shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <h2 id="heading-triage" className="font-headline text-[19px] leading-[24px] font-bold text-on-surface">
+            <h2 id="heading-triage" className="font-headline text-[18px] leading-[22px] font-bold text-on-surface truncate">
               Clinical Triage Assessment
             </h2>
           </div>
           <span
             role="status"
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border shrink-0 ${severityBadgeClass}`}
+            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm border shrink-0 ${severityBadgeClass}`}
           >
-            {activeTriage.severity === 'CRITICAL' ? (
-              <ShieldAlert className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-            ) : activeTriage.severity === 'URGENT' ? (
-              <AlertTriangle className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-            ) : activeTriage.severity === 'INVALID' ? (
-              <Ban className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+            {displaySeverity === 'CRITICAL' ? (
+              <ShieldAlert className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+            ) : displaySeverity === 'URGENT' ? (
+              <AlertTriangle className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+            ) : displaySeverity === 'INVALID' ? (
+              <Ban className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
             ) : (
-              <CheckCircle2 className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
             )}
-            <span className="font-label text-[12px] leading-[16px] font-semibold">
-              {isInvalid ? 'NON-EMERGENCY' : activeTriage.severity}
+            <span className="font-label text-[11px] leading-[15px] font-semibold">
+              {isInvalid ? 'NON-EMERGENCY' : displaySeverity === 'PENDING' ? 'STREAMING' : displaySeverity}
             </span>
           </span>
         </header>
 
+        {triageError && (
+          <div
+            role="alert"
+            className="bg-critical-container border border-critical rounded-sm p-2 flex items-center justify-between gap-2 shrink-0"
+          >
+            <span className="font-body text-[12px] leading-[16px] text-on-critical-container">
+              Live AI error: {triageError}
+            </span>
+            <button
+              type="button"
+              onClick={() => onRunTriage(transcript.trim())}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-sm bg-surface-container text-on-surface border border-critical font-label text-[11px] font-semibold shrink-0 cursor-pointer"
+            >
+              <RefreshCw className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
+              <span>Retry</span>
+            </button>
+          </div>
+        )}
+
         {/* NHM Guardrail / Screening Notice */}
-        <div className="bg-surface-container-low border border-outline-variant rounded-sm p-2.5 flex items-start gap-2">
+        <div className="bg-surface-container-low border border-outline-variant rounded-sm px-2.5 py-1.5 flex items-center gap-2 shrink-0">
           {isInvalid ? (
-            <Ban className="w-4 h-4 text-on-surface shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
+            <Ban className="w-3.5 h-3.5 text-on-surface shrink-0" strokeWidth={1.75} aria-hidden="true" />
           ) : (
-            <AlertTriangle className="w-4 h-4 text-urgent shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
+            <AlertTriangle className="w-3.5 h-3.5 text-urgent shrink-0" strokeWidth={1.75} aria-hidden="true" />
           )}
-          <p className="font-body text-[12px] leading-[17px] text-on-surface-variant">
+          <p className="font-body text-[11.5px] leading-[15px] text-on-surface-variant">
             {isInvalid
-              ? 'Call intake screening rejected dispatch. No ambulance deployed and no hospital bed locked.'
-              : 'NHM protocol decision support only. Receiving physician verification required prior to clinical intervention.'}
+              ? 'Intake screening rejected dispatch. No ambulance deployed or bed locked.'
+              : 'NHM live clinical decision support. Physician verification required at ER handover.'}
           </p>
         </div>
 
         {/* Key Triage Metrics */}
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="bg-surface-container-low border border-outline-variant rounded-sm p-3 flex flex-col gap-1">
-            <span className="font-label text-[12px] leading-[15px] font-semibold text-on-surface-variant">
+        <div className="grid grid-cols-2 gap-2 shrink-0">
+          <div className="bg-surface-container-low border border-outline-variant rounded-sm px-2.5 py-2 flex flex-col gap-0.5">
+            <span className="font-label text-[11px] leading-[14px] font-semibold text-on-surface-variant">
               Unit Tier
             </span>
-            <span className="font-mono text-[15px] leading-[20px] font-semibold text-on-surface tabular-nums">
-              {activeTriage.ambulanceTier}
+            <span className="font-mono text-[14px] leading-[18px] font-semibold text-on-surface tabular-nums">
+              {activeTriage?.ambulanceTier ?? (isRunning ? 'Evaluating...' : '--')}
             </span>
           </div>
-          <div className="bg-surface-container-low border border-outline-variant rounded-sm p-3 flex flex-col gap-1">
-            <span className="font-label text-[12px] leading-[15px] font-semibold text-on-surface-variant">
+          <div className="bg-surface-container-low border border-outline-variant rounded-sm px-2.5 py-2 flex flex-col gap-0.5">
+            <span className="font-label text-[11px] leading-[14px] font-semibold text-on-surface-variant">
               Required Specialty
             </span>
-            <span className="font-body text-[14px] leading-[19px] text-on-surface font-semibold">
-              {activeTriage.requiredUnit}
+            <span className="font-body text-[13px] leading-[17px] text-on-surface font-semibold truncate">
+              {activeTriage?.requiredUnit ?? (isRunning ? 'Evaluating...' : '--')}
             </span>
           </div>
         </div>
 
-        {activeTriage.conditionCategory && (
-          <div className="bg-surface-container-low border border-outline-variant rounded-sm px-3 py-2 flex items-center justify-between gap-2">
-            <span className="font-label text-[12px] leading-[16px] font-semibold text-on-surface-variant">
+        {displayedCategory && (
+          <div className="bg-surface-container-low border border-outline-variant rounded-sm px-2.5 py-1.5 flex items-center justify-between gap-2 shrink-0">
+            <span className="font-label text-[11px] leading-[14px] font-semibold text-on-surface-variant shrink-0">
               Protocol Classification
             </span>
-            <span className="font-mono text-[12px] leading-[16px] font-semibold text-on-surface text-right">
-              {activeTriage.conditionCategory}
+            <span className="font-mono text-[11.5px] leading-[15px] font-semibold text-on-surface text-right truncate">
+              {displayedCategory}
             </span>
           </div>
         )}
 
         {/* Clinical Summary & Red Flags */}
-        <div className="flex-1 flex flex-col gap-2">
-          <h3 className="font-label text-[12px] leading-[16px] font-semibold text-on-surface-variant">
-            {isInvalid ? 'Intake Screening Disposition' : 'Clinical Summary & Red Flags'}
-          </h3>
-          <p className="flex-1 font-body text-[14px] leading-[22px] text-on-surface bg-surface-container-low border border-outline-variant rounded-sm p-3">
-            {activeTriage.patientSummary}
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {activeTriage.redFlags.map((flag) => (
-              <span
-                key={flag}
-                className={`font-mono text-[12px] leading-[16px] font-medium px-2 py-1 rounded-sm border ${flagBadgeClass}`}
-              >
-                {flag}
+        <div className="flex flex-col gap-1.5 shrink-0">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-label text-[11px] leading-[14px] font-semibold text-on-surface-variant">
+              {isInvalid ? 'Intake Screening Disposition' : 'Clinical Summary & Red Flags'}
+            </h3>
+            {activeTriage?.source && !isRunning && (
+              <span className="font-mono text-[10px] leading-[13px] text-on-surface-variant">
+                {activeTriage.source === 'gemini-live'
+                  ? 'Live Gemini AI'
+                  : activeTriage.source === 'webhook-live'
+                  ? 'Live Webhook'
+                  : 'Local Engine'}
               </span>
-            ))}
+            )}
           </div>
+          <p className="font-body text-[13px] leading-[18px] text-on-surface bg-surface-container-low border border-outline-variant rounded-sm p-2.5">
+            {displayedSummary}
+          </p>
+          {activeTriage && activeTriage.redFlags.length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {activeTriage.redFlags.map((flag) => (
+                <span
+                  key={flag}
+                  className={`font-mono text-[11px] leading-[15px] font-medium px-1.5 py-0.5 rounded-sm border ${flagBadgeClass}`}
+                >
+                  {flag}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Dispatcher Follow-Up & Clinical Advisory Prompts */}
-        <div className="bg-secondary-container border border-outline-variant rounded-sm p-3 flex flex-col gap-1.5">
-          <div className="flex items-center justify-between gap-2">
+        <div className="flex-1 min-h-0 bg-secondary-container border border-outline-variant rounded-sm p-2.5 flex flex-col gap-1.5 overflow-hidden">
+          <div className="flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-1.5">
-              <MessageSquare className="w-4 h-4 text-on-surface-variant" strokeWidth={1.75} aria-hidden="true" />
-              <h3 className="font-title text-[13px] leading-[18px] font-semibold text-on-secondary-container">
+              <MessageSquare className="w-3.5 h-3.5 text-on-surface-variant" strokeWidth={1.75} aria-hidden="true" />
+              <h3 className="font-title text-[12.5px] leading-[16px] font-semibold text-on-secondary-container">
                 Dispatcher Follow-Up &amp; Clinical Advisory
               </h3>
             </div>
             <span className="font-mono text-[11px] leading-[14px] text-on-surface-variant tabular-nums">
-              {activeTriage.copilotQuestions.length} prompts
+              {activeTriage ? `${activeTriage.copilotQuestions.length} prompts` : 'Live'}
             </span>
           </div>
-          <ul className="flex flex-col gap-1.5 list-disc pl-4 text-[13px] leading-[19px] text-on-secondary-container">
-            {activeTriage.copilotQuestions.map((q) => {
-              const colonIdx = q.indexOf(':');
-              const hasAdvisoryPrefix =
-                colonIdx > 0 &&
-                colonIdx < 30 &&
-                /ADVISORY|MEDICATION|CONTRAINDICATION/i.test(q.slice(0, colonIdx));
-              return (
-                <li key={q}>
-                  {hasAdvisoryPrefix ? (
-                    <>
-                      <span className="font-semibold text-on-surface">{q.slice(0, colonIdx + 1)}</span>
-                      {q.slice(colonIdx + 1)}
-                    </>
-                  ) : (
-                    q
-                  )}
-                </li>
-              );
-            })}
+          <ul className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1 list-disc pl-4 text-[12.5px] leading-[17.5px] text-on-secondary-container pr-1">
+            {activeTriage ? (
+              activeTriage.copilotQuestions.map((q) => {
+                const colonIdx = q.indexOf(':');
+                const hasAdvisoryPrefix =
+                  colonIdx > 0 &&
+                  colonIdx < 30 &&
+                  /ADVISORY|MEDICATION|CONTRAINDICATION/i.test(q.slice(0, colonIdx));
+                return (
+                  <li key={q}>
+                    {hasAdvisoryPrefix ? (
+                      <>
+                        <span className="font-semibold text-on-surface">{q.slice(0, colonIdx + 1)}</span>
+                        {q.slice(colonIdx + 1)}
+                      </>
+                    ) : (
+                      q
+                    )}
+                  </li>
+                );
+              })
+            ) : (
+              <li className="text-on-surface-variant">
+                Generating live clinical assessment &amp; pre-hospital advisories...
+              </li>
+            )}
           </ul>
         </div>
       </section>
@@ -783,75 +846,84 @@ export function DispatchConsole({
       <section
         id="col-routing"
         aria-label="Hospital compatibility routing and ER prep overview"
-        className="lg:col-span-4 flex flex-col gap-3"
+        className="lg:col-span-4 flex flex-col gap-2.5 lg:min-h-0 lg:overflow-hidden"
       >
         <article
           id="print-handover-card"
-          className="bg-surface-container-high border border-outline-variant rounded-md p-3.5 flex flex-col gap-2.5"
+          className="bg-surface-container-high border border-outline-variant rounded-md p-3 flex flex-col gap-2 shrink-0"
         >
-          <header className="flex items-start justify-between gap-2 border-b border-outline-variant pb-2.5">
-            <div>
-              <span className="font-label text-[12px] leading-[15px] font-semibold text-on-surface-variant">
-                Assigned Facility &amp; Bed Allocation
+          <header className="flex items-start justify-between gap-2 border-b border-outline-variant pb-2">
+            <div className="min-w-0">
+              <span className="font-label text-[11px] leading-[14px] font-semibold text-on-surface-variant block">
+                Nearest Compatible Facility
+                {activeTriage?.incidentOrigin
+                  ? ` · Origin: ${activeTriage.incidentOrigin.shortLabel}`
+                  : isRunning && livePreview?.incidentArea
+                  ? ` · Origin: ${livePreview.incidentArea}`
+                  : ''}
               </span>
-              <h2 className="font-headline text-[22px] leading-[27px] font-bold tracking-tight text-on-surface mt-0.5">
+              <h2 className="font-headline text-[20px] leading-[24px] font-bold tracking-tight text-on-surface mt-0.5 truncate">
                 {isInvalid
                   ? 'No Dispatch Authorized'
-                  : activeTriage.assignedHospital
+                  : activeTriage?.assignedHospital
                   ? `${activeTriage.assignedHospital.name} (${activeTriage.assignedHospital.area})`
+                  : isRunning
+                  ? 'Calculating Near-to-Far Matrix...'
                   : 'No Compatible Bed Available'}
               </h2>
               <p
-                className={`font-mono text-[12px] leading-[16px] font-medium mt-1 tabular-nums ${
+                className={`font-mono text-[11.5px] leading-[15px] font-medium mt-0.5 tabular-nums truncate ${
                   isInvalid ? 'text-on-surface-variant' : 'text-stable'
                 }`}
               >
-                {activeTriage.bedNote}
+                {activeTriage?.bedNote ?? 'Ranking Mumbai hospitals by distance from caller origin...'}
               </p>
             </div>
             <div className="text-right shrink-0">
-              <span className="font-label text-[12px] leading-[15px] font-semibold text-on-surface-variant block">
+              <span className="font-label text-[11px] leading-[14px] font-semibold text-on-surface-variant block">
                 ETA
               </span>
-              <span className="font-headline text-[26px] leading-[30px] font-bold tracking-tight text-on-surface tabular-nums">
-                {activeTriage.assignedHospital ? `${activeTriage.assignedHospital.ETA_From_Powai} min` : '--'}
+              <span className="font-headline text-[24px] leading-[28px] font-bold tracking-tight text-on-surface tabular-nums">
+                {assignedEta !== null ? `${assignedEta} min` : '--'}
               </span>
             </div>
           </header>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="bg-surface-container-low border border-outline-variant rounded-sm px-3 py-2">
-              <span className="font-label text-[11px] leading-[14px] font-semibold text-on-surface-variant block">
+          <div className="grid grid-cols-2 gap-2">
+            <div className="bg-surface-container-low border border-outline-variant rounded-sm px-2.5 py-1.5">
+              <span className="font-label text-[10.5px] leading-[13px] font-semibold text-on-surface-variant block">
                 Unit ID
               </span>
-              <span className="font-mono text-[14px] leading-[19px] font-semibold text-on-surface tabular-nums">
-                {activeTriage.ambulanceId}
+              <span className="font-mono text-[13.5px] leading-[18px] font-semibold text-on-surface tabular-nums">
+                {activeTriage?.ambulanceId ?? '--'}
               </span>
             </div>
-            <div className="bg-surface-container-low border border-outline-variant rounded-sm px-3 py-2">
-              <span className="font-label text-[11px] leading-[14px] font-semibold text-on-surface-variant block">
+            <div className="bg-surface-container-low border border-outline-variant rounded-sm px-2.5 py-1.5">
+              <span className="font-label text-[10.5px] leading-[13px] font-semibold text-on-surface-variant block">
                 Unit Tier
               </span>
-              <span className="font-mono text-[14px] leading-[19px] font-semibold text-on-surface tabular-nums">
-                {activeTriage.ambulanceTier}
+              <span className="font-mono text-[13.5px] leading-[18px] font-semibold text-on-surface tabular-nums">
+                {activeTriage?.ambulanceTier ?? '--'}
               </span>
             </div>
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <span className="font-label text-[12px] leading-[15px] font-semibold text-on-surface-variant">
+          <div className="flex flex-col gap-1">
+            <span className="font-label text-[11px] leading-[14px] font-semibold text-on-surface-variant">
               Required ER Preparation
             </span>
-            {activeTriage.requiredPrep.length === 0 ? (
-              <span className="font-mono text-[12px] leading-[16px] text-on-surface-variant bg-surface-container-low border border-outline-variant rounded-sm px-2.5 py-1.5">
-                None — Non-emergency / invalid intake cleared without dispatch.
+            {!activeTriage || activeTriage.requiredPrep.length === 0 ? (
+              <span className="font-mono text-[11.5px] leading-[15px] text-on-surface-variant bg-surface-container-low border border-outline-variant rounded-sm px-2 py-1">
+                {isRunning
+                  ? 'Evaluating ER preparation requirements...'
+                  : 'None — Non-emergency / invalid intake cleared without dispatch.'}
               </span>
             ) : (
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-1">
                 {activeTriage.requiredPrep.map((prep) => (
                   <span
                     key={prep}
-                    className="font-mono text-[12px] leading-[16px] font-medium px-2 py-1 rounded-sm bg-surface-container-low text-on-surface border border-outline-variant"
+                    className="font-mono text-[11px] leading-[15px] font-medium px-1.5 py-0.5 rounded-sm bg-surface-container-low text-on-surface border border-outline-variant"
                   >
                     {prep}
                   </span>
@@ -860,22 +932,26 @@ export function DispatchConsole({
             )}
           </div>
 
-          <div className="flex flex-col gap-1">
-            <span className="font-label text-[12px] leading-[15px] font-semibold text-on-surface-variant">
+          <div className="flex flex-col gap-0.5">
+            <span className="font-label text-[11px] leading-[14px] font-semibold text-on-surface-variant">
               Caller Transcript (Verification)
             </span>
-            <blockquote className="font-mono text-[12px] leading-[18px] font-medium text-on-surface-variant bg-surface-container-low border border-outline-variant rounded-sm p-2.5 line-clamp-4">
-              &ldquo;{activeTriage.rawTranscript}&rdquo;
+            <blockquote className="font-mono text-[11.5px] leading-[16px] font-medium text-on-surface-variant bg-surface-container-low border border-outline-variant rounded-sm px-2.5 py-1.5 line-clamp-2">
+              &ldquo;{activeTriage?.rawTranscript ?? transcript}&rdquo;
             </blockquote>
           </div>
 
-          <footer className="pt-2.5 border-t border-outline-variant flex items-center justify-between gap-2 no-print">
+          <footer className="pt-2 border-t border-outline-variant flex items-center justify-between gap-2 no-print">
             <div className="flex flex-col">
-              <span className="font-mono text-[12px] leading-[16px] font-medium text-outline tabular-nums">
-                {isInvalid ? `Logged: ${activeTriage.timestamp}` : `Dispatched: ${activeTriage.timestamp}`}
+              <span className="font-mono text-[11px] leading-[15px] font-medium text-outline tabular-nums">
+                {activeTriage
+                  ? isInvalid
+                    ? `Logged: ${activeTriage.timestamp}`
+                    : `Dispatched: ${activeTriage.timestamp}`
+                  : 'Live AI Intake'}
               </span>
-              {activeTriage.erPrepSentAt && (
-                <span className="font-mono text-[12px] leading-[16px] font-semibold text-stable tabular-nums">
+              {activeTriage?.erPrepSentAt && (
+                <span className="font-mono text-[11px] leading-[15px] font-semibold text-stable tabular-nums">
                   ER Prep Sent · {activeTriage.erPrepSentAt}
                 </span>
               )}
@@ -883,22 +959,22 @@ export function DispatchConsole({
             <button
               type="button"
               disabled={!canSendErPrep}
-              onClick={() => onSendErPrepOverview(activeTriage.id)}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-sm border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface whitespace-nowrap ${
+              onClick={() => activeTriage && onSendErPrepOverview(activeTriage.id)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface whitespace-nowrap ${
                 !canSendErPrep
                   ? 'bg-surface-container text-on-surface-variant border-outline-variant opacity-50 cursor-not-allowed'
-                  : activeTriage.erPrepSentAt
+                  : activeTriage?.erPrepSentAt
                   ? 'bg-stable-container text-on-stable-container border-stable hover:opacity-90 cursor-pointer'
                   : 'bg-primary-container text-on-primary-container border-primary-container hover:opacity-90 cursor-pointer'
               }`}
             >
-              {activeTriage.erPrepSentAt ? (
-                <Check className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              {activeTriage?.erPrepSentAt ? (
+                <Check className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
               ) : (
-                <Send className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                <Send className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
               )}
-              <span className="font-label text-[13px] leading-[18px] font-semibold">
-                {activeTriage.erPrepSentAt ? 'Resend ER Prep' : 'Send ER Prep Overview'}
+              <span className="font-label text-[12px] leading-[16px] font-semibold">
+                {activeTriage?.erPrepSentAt ? 'Resend ER Prep' : 'Send ER Prep Overview'}
               </span>
             </button>
           </footer>
@@ -908,37 +984,42 @@ export function DispatchConsole({
         <section
           id="bypass-section"
           aria-labelledby="heading-bypass"
-          className="no-print bg-surface-container border border-outline-variant rounded-md p-3.5 flex flex-col gap-2 flex-1"
+          className="no-print bg-surface-container border border-outline-variant rounded-md p-3 flex flex-col gap-1.5 flex-1 min-h-0 overflow-hidden"
         >
-          <header className="flex items-center justify-between gap-2">
+          <header className="flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-1.5">
               <ArrowUpRight className="w-4 h-4 text-urgent" strokeWidth={1.75} aria-hidden="true" />
-              <h3 id="heading-bypass" className="font-title text-[15px] leading-[20px] font-semibold text-on-surface">
+              <h3 id="heading-bypass" className="font-title text-[14px] leading-[18px] font-semibold text-on-surface">
                 Bypassed Closer Facilities
               </h3>
             </div>
-            <span className="font-mono text-[12px] leading-[16px] font-medium px-2 py-0.5 rounded-sm border border-outline-variant bg-surface-container-low text-on-surface-variant tabular-nums">
-              {activeTriage.bypassedHospitals.length} skipped
+            <span className="font-mono text-[11px] leading-[14px] font-medium px-2 py-0.5 rounded-sm border border-outline-variant bg-surface-container-low text-on-surface-variant tabular-nums">
+              {activeTriage ? `${activeTriage.bypassedHospitals.length} skipped` : '--'}
             </span>
           </header>
 
-          <ul className="flex flex-col gap-2 flex-1 justify-start">
-            {isInvalid ? (
-              <li className="bg-surface-container-low border border-outline-variant rounded-sm p-2.5 text-[13px] leading-[18px] text-on-surface-variant">
+          <ul className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1.5 pr-0.5">
+            {!activeTriage ? (
+              <li className="bg-surface-container-low border border-outline-variant rounded-sm p-2 text-[12px] leading-[16px] text-on-surface-variant">
+                Evaluating nearest-to-farthest hospital compatibility matrix...
+              </li>
+            ) : isInvalid ? (
+              <li className="bg-surface-container-low border border-outline-variant rounded-sm p-2 text-[12px] leading-[16px] text-on-surface-variant">
                 Routing bypassed — query classified as non-emergency / inappropriate.
               </li>
             ) : activeTriage.bypassedHospitals.length === 0 ? (
-              <li className="bg-surface-container-low border border-outline-variant rounded-sm p-2.5 text-[13px] leading-[18px] text-stable">
-                Nearest compatible facility assigned.
+              <li className="bg-surface-container-low border border-outline-variant rounded-sm p-2 text-[12px] leading-[16px] text-stable">
+                Nearest compatible facility assigned ({assignedEta ?? '--'} min from{' '}
+                {activeTriage.incidentOrigin?.shortLabel ?? 'Origin'}).
               </li>
             ) : (
               activeTriage.bypassedHospitals.map((b) => (
                 <li
                   key={b.hospitalId}
-                  className="bg-surface-container-low border border-outline-variant rounded-sm p-2.5 flex items-start gap-2"
+                  className="bg-surface-container-low border border-outline-variant rounded-sm p-2 flex items-start gap-2"
                 >
-                  <Ban className="w-4 h-4 text-critical shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
-                  <div className="text-[13px] leading-[18px]">
+                  <Ban className="w-3.5 h-3.5 text-critical shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
+                  <div className="text-[12px] leading-[16px]">
                     <span className="font-semibold text-on-surface tabular-nums">
                       {b.name} ({b.etaMins} min)
                     </span>

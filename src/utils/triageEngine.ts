@@ -89,6 +89,7 @@ export function runLocalTriage(transcript: string, hospitals: Hospital[]): Triag
       bedNote: 'No ambulance dispatched or hospital bed allocated',
       rawTranscript: transcript,
       timestamp: nowStr,
+      source: 'local-fallback',
     };
   }
 
@@ -495,6 +496,7 @@ export function runLocalTriage(transcript: string, hospitals: Hospital[]): Triag
     requiredBedField,
     needsCathLab,
     needsNeuroIcu,
+    transcript,
   });
 
   return {
@@ -515,5 +517,9 @@ export function runLocalTriage(transcript: string, hospitals: Hospital[]): Triag
     bedNote: match.bedNote,
     rawTranscript: transcript,
     timestamp: nowStr,
+    incidentOrigin: match.incidentOrigin,
+    assignedEtaMins: match.assignedEtaMins,
+    etaByHospitalId: match.etaByHospitalId,
+    source: 'local-fallback',
   };
 }

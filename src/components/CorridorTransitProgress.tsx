@@ -19,7 +19,7 @@ import {
 import type { Hospital, TriageResult } from '../types/triage';
 
 interface CorridorTransitProgressProps {
-  activeTriage: TriageResult;
+  activeTriage: TriageResult | null;
   hospitals: Hospital[];
   simProgress: number;
   simPlaying: boolean;
@@ -45,16 +45,34 @@ export function CorridorTransitProgress({
 }: CorridorTransitProgressProps) {
   const [hoveredRoadId, setHoveredRoadId] = useState<string | null>(null);
 
-  const origin = detectOriginFromTranscript(activeTriage.rawTranscript);
-  const assigned = activeTriage.assignedHospital;
+  const fallbackOrigin = detectOriginFromTranscript(activeTriage?.rawTranscript ?? '');
+  const origin = activeTriage?.incidentOrigin
+    ? {
+        id: activeTriage.incidentOrigin.id,
+        label: activeTriage.incidentOrigin.label,
+        shortLabel: activeTriage.incidentOrigin.shortLabel,
+        point: { x: activeTriage.incidentOrigin.x, y: activeTriage.incidentOrigin.y },
+        labelOffset: activeTriage.incidentOrigin.labelOffset,
+      }
+    : fallbackOrigin;
+
+  const assigned = activeTriage?.assignedHospital ?? null;
   const assignedId = assigned?.id ?? null;
-  const assignedEta = assigned?.ETA_From_Powai ?? null;
+  const etaMap = activeTriage?.etaByHospitalId ?? null;
+
+  const getEta = (h: Hospital): number => etaMap?.[h.id] ?? h.ETA_From_Powai;
+  const assignedEta = activeTriage?.assignedEtaMins ?? (assigned ? getEta(assigned) : null);
 
   const bypassedMap = new Map(
-    activeTriage.bypassedHospitals.map((b) => [b.hospitalId, b])
+    (activeTriage?.bypassedHospitals ?? []).map((b) => [b.hospitalId, b])
   );
 
-  const { waypoints, segments, trafficNote } = buildSimulatedRoute(origin, assignedId, assignedEta);
+  const { waypoints, segments, trafficNote } = buildSimulatedRoute(
+    origin,
+    assignedId,
+    assignedEta,
+    assigned?.name
+  );
 
   const effectiveProgress = prefersReducedMotion ? (assignedId ? 0.45 : 0) : simProgress;
   const pct = assignedId ? Math.round(effectiveProgress * 100) : 0;
@@ -62,7 +80,8 @@ export function CorridorTransitProgress({
 
   const { point: ambulancePos } = interpolatePointOnWaypoints(waypoints, effectiveProgress);
 
-  const sortedHospitals = [...hospitals].sort((a, b) => a.ETA_From_Powai - b.ETA_From_Powai);
+  // Rank hospitals dynamically from NEAREST to FARTHEST relative to incident origin
+  const sortedHospitals = [...hospitals].sort((a, b) => getEta(a) - getEta(b));
 
   const checkpoints = sortedHospitals.filter((h) => {
     if (h.id === assignedId) return true;
@@ -70,7 +89,7 @@ export function CorridorTransitProgress({
     return false;
   });
 
-  const maxEta = assignedEta ?? (checkpoints[checkpoints.length - 1]?.ETA_From_Powai || 30);
+  const maxEta = assignedEta ?? (checkpoints[checkpoints.length - 1] ? getEta(checkpoints[checkpoints.length - 1]) : 30);
   const hoveredRoad = hoveredRoadId ? ARTERIAL_ROADS.find((r) => r.id === hoveredRoadId) ?? null : null;
 
   return (
@@ -90,7 +109,7 @@ export function CorridorTransitProgress({
               Live Corridor Transit Progress
             </h2>
             <p className="font-mono text-[11px] leading-[15px] text-on-surface-variant">
-              Simulated GPS &amp; Traffic Telemetry (Demo Mode)
+              Origin-Aware Near-to-Far Routing &amp; Simulated Mumbai Telemetry (Demo Mode)
             </p>
           </div>
         </div>
@@ -132,13 +151,13 @@ export function CorridorTransitProgress({
           <div className="bg-surface-container-low border border-outline-variant rounded-sm px-3 py-2">
             <span className="font-label text-[11px] leading-[14px] text-on-surface-variant block">Unit ID</span>
             <span className="font-mono text-[13px] leading-[18px] font-semibold text-on-surface tabular-nums">
-              {activeTriage.ambulanceId}
+              {activeTriage?.ambulanceId ?? '--'}
             </span>
           </div>
           <div className="bg-surface-container-low border border-outline-variant rounded-sm px-3 py-2">
             <span className="font-label text-[11px] leading-[14px] text-on-surface-variant block">Unit Tier</span>
             <span className="font-mono text-[13px] leading-[18px] font-semibold text-on-surface tabular-nums">
-              {activeTriage.ambulanceTier}
+              {activeTriage?.ambulanceTier ?? '--'}
             </span>
           </div>
           <div className="bg-surface-container-low border border-outline-variant rounded-sm px-3 py-2">
@@ -166,10 +185,12 @@ export function CorridorTransitProgress({
             <span className="font-semibold text-on-surface-variant">Arriving At:</span>
             <span className="font-semibold text-on-surface tabular-nums">
               {assigned
-                ? `${assigned.name}, ${assigned.area} — ${assigned.ETA_From_Powai} min ETA`
-                : activeTriage.severity === 'INVALID'
+                ? `${assigned.name}, ${assigned.area} — ${assignedEta ?? assigned.ETA_From_Powai} min ETA`
+                : activeTriage?.severity === 'INVALID'
                 ? 'No Dispatch (Invalid / Non-Emergency Input)'
-                : 'Escalated — No Compatible Facility'}
+                : activeTriage
+                ? 'Escalated — No Compatible Facility'
+                : 'Awaiting Live AI Triage'}
             </span>
           </div>
           <p className="font-body text-[12px] leading-[17px] text-on-surface-variant">{trafficNote}</p>
@@ -204,9 +225,10 @@ export function CorridorTransitProgress({
 
             {checkpoints.map((h) => {
               const isAssigned = h.id === assignedId;
+              const hEta = getEta(h);
               const posPct = isAssigned
                 ? 100
-                : Math.min(92, Math.max(8, Math.round((h.ETA_From_Powai / Math.max(1, maxEta)) * 100)));
+                : Math.min(92, Math.max(8, Math.round((hEta / Math.max(1, maxEta)) * 100)));
               return (
                 <div
                   key={`node-${h.id}`}
@@ -285,7 +307,6 @@ export function CorridorTransitProgress({
               aria-label="Simulated Mumbai peninsula map showing active ambulance transit route and hospital locations"
               className="w-full h-full max-h-[540px]"
             >
-              {/* Arabian Sea / Harbor subtle grid */}
               <rect
                 x={0}
                 y={0}
@@ -294,7 +315,6 @@ export function CorridorTransitProgress({
                 fill="var(--surface-container-low)"
               />
 
-              {/* Subtle latitude/longitude chart lines */}
               <g stroke="var(--outline-variant)" strokeWidth={0.6} strokeDasharray="3 4" opacity={0.6}>
                 <line x1={0} y1={170} x2={MAP_WIDTH} y2={170} />
                 <line x1={0} y1={340} x2={MAP_WIDTH} y2={340} />
@@ -303,7 +323,6 @@ export function CorridorTransitProgress({
                 <line x1={280} y1={0} x2={280} y2={MAP_HEIGHT} />
               </g>
 
-              {/* Water body labels */}
               <text
                 x={58}
                 y={335}
@@ -331,7 +350,6 @@ export function CorridorTransitProgress({
                 THANE CREEK
               </text>
 
-              {/* Navi Mumbai mainland outline */}
               <path
                 d={NAVI_MUMBAI_PATH}
                 fill="var(--surface-container)"
@@ -340,7 +358,6 @@ export function CorridorTransitProgress({
                 opacity={0.65}
               />
 
-              {/* Mumbai Peninsula & Salsette Island silhouette */}
               <path
                 d={MUMBAI_PENINSULA_PATH}
                 fill="var(--surface-container)"
@@ -349,7 +366,6 @@ export function CorridorTransitProgress({
                 strokeLinejoin="round"
               />
 
-              {/* Vihar & Powai Lakes */}
               <path
                 d={VIHAR_LAKE_PATH}
                 fill="var(--surface-container-low)"
@@ -363,7 +379,6 @@ export function CorridorTransitProgress({
                 strokeWidth={1}
               />
 
-              {/* Arterial Road Network */}
               <g>
                 {ARTERIAL_ROADS.map((road) => (
                   <path
@@ -380,7 +395,6 @@ export function CorridorTransitProgress({
                 ))}
               </g>
 
-              {/* Subtle Geographic Landmarks */}
               {LANDMARK_NODES.map((lm) => (
                 <g key={lm.label} pointerEvents="none">
                   <circle cx={lm.x} cy={lm.y} r={2} fill="var(--outline)" />
@@ -397,7 +411,6 @@ export function CorridorTransitProgress({
                 </g>
               ))}
 
-              {/* Active Corridor Traffic Route Segments */}
               {assignedId &&
                 segments.map((seg, idx) => (
                   <path
@@ -411,7 +424,6 @@ export function CorridorTransitProgress({
                   />
                 ))}
 
-              {/* Incident Origin Marker */}
               {assignedId && (
                 <g>
                   <circle
@@ -432,12 +444,11 @@ export function CorridorTransitProgress({
                     fontWeight={700}
                     fontFamily="var(--font-mono)"
                   >
-                    ORIGIN
+                    {origin.shortLabel.toUpperCase()}
                   </text>
                 </g>
               )}
 
-              {/* All 6 Mumbai Hospitals */}
               {hospitals.map((h) => {
                 const meta = HOSPITAL_NODES[h.id];
                 if (!meta) return null;
@@ -487,7 +498,6 @@ export function CorridorTransitProgress({
                 );
               })}
 
-              {/* Live Moving 108 Ambulance Marker */}
               {assignedId && (
                 <g transform={`translate(${ambulancePos.x}, ${ambulancePos.y})`}>
                   {simPlaying && !prefersReducedMotion && effectiveProgress < 0.99 && (
@@ -529,7 +539,7 @@ export function CorridorTransitProgress({
 
           <div className="flex items-center justify-between gap-2 font-mono text-[11px] leading-[15px] text-on-surface-variant">
             <span>
-              {assignedId
+              {assignedId && activeTriage
                 ? `${activeTriage.ambulanceId} · ${pct}% along corridor`
                 : 'Ambulance standby — awaiting valid dispatch'}
             </span>
@@ -537,13 +547,12 @@ export function CorridorTransitProgress({
           </div>
         </section>
 
-        {/* Right Column: Checkpoints + Network Disposition */}
+        {/* Right Column: Checkpoints + Near-to-Far Network Disposition */}
         <div className="lg:col-span-7 flex flex-col gap-3">
-          {/* Checkpoints Along Active Corridor */}
           <section className="bg-surface-container border border-outline-variant rounded-md p-3.5 flex flex-col gap-2.5">
             <div className="flex items-center justify-between gap-2 border-b border-outline-variant pb-2">
               <h3 className="font-title text-[14px] leading-[18px] font-semibold text-on-surface">
-                Corridor Hospital Checkpoints
+                Corridor Hospital Checkpoints (Near → Far from {origin.shortLabel})
               </h3>
               <span className="font-mono text-[11px] text-on-surface-variant tabular-nums">
                 {checkpoints.length} checkpoints
@@ -559,6 +568,7 @@ export function CorridorTransitProgress({
                 {checkpoints.map((h) => {
                   const isAssigned = h.id === assignedId;
                   const bypassInfo = bypassedMap.get(h.id);
+                  const hEta = bypassInfo?.etaMins ?? getEta(h);
                   const isArrived = isAssigned && effectiveProgress >= 0.99;
 
                   return (
@@ -578,7 +588,7 @@ export function CorridorTransitProgress({
                         )}
                         <span className="font-semibold text-on-surface truncate">{h.name}</span>
                         <span className="font-mono text-[11px] text-on-surface-variant tabular-nums shrink-0">
-                          ({h.ETA_From_Powai} min)
+                          ({hEta} min)
                         </span>
                       </div>
 
@@ -606,11 +616,10 @@ export function CorridorTransitProgress({
             )}
           </section>
 
-          {/* All 6 Mumbai Hospitals Disposition Summary */}
           <section className="bg-surface-container border border-outline-variant rounded-md p-3.5 flex flex-col gap-2.5 flex-1">
             <div className="flex items-center justify-between gap-2 border-b border-outline-variant pb-2">
               <h3 className="font-title text-[14px] leading-[18px] font-semibold text-on-surface">
-                Mumbai Hospital Network Disposition
+                Mumbai Hospital Network Disposition (Ranked Near → Far from {origin.shortLabel})
               </h3>
               {prefersReducedMotion && (
                 <span className="font-mono text-[10px] text-on-surface-variant">Reduced motion</span>
@@ -618,9 +627,11 @@ export function CorridorTransitProgress({
             </div>
 
             <div className="flex flex-col gap-1.5">
-              {sortedHospitals.map((h) => {
+              {sortedHospitals.map((h, idx) => {
                 const isAssigned = h.id === assignedId;
                 const bypassInfo = bypassedMap.get(h.id);
+                const hEta = getEta(h);
+                const proximityTag = idx === 0 ? 'NEAREST' : idx >= sortedHospitals.length - 2 ? 'FAR' : null;
                 const disposition = isAssigned
                   ? 'Assigned Target'
                   : bypassInfo
@@ -639,11 +650,16 @@ export function CorridorTransitProgress({
                     className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 rounded-sm bg-surface-container-low border border-outline-variant text-[12px] leading-[16px]"
                   >
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="font-mono text-[11px] text-on-surface-variant tabular-nums shrink-0">
-                        {h.ETA_From_Powai}m
+                      <span className="font-mono text-[11px] font-semibold text-on-surface tabular-nums shrink-0">
+                        {hEta}m
                       </span>
                       <span className="font-semibold text-on-surface truncate">{h.name}</span>
                       <span className="text-on-surface-variant truncate hidden sm:inline">({h.area})</span>
+                      {proximityTag && (
+                        <span className="font-mono text-[9.5px] leading-[12px] px-1 py-0.5 rounded-sm bg-surface-container border border-outline-variant text-on-surface-variant shrink-0">
+                          {proximityTag}
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">

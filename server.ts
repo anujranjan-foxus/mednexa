@@ -39,6 +39,7 @@ const TRIAGE_SYSTEM_INSTRUCTION = `You are an expert Pre-Hospital Emergency Medi
 Analyze the caller transcript (English, Hindi, Hinglish, or Marathi-accented phrasing) and output precise structured clinical triage JSON.
 
 SCOPE & CLINICAL BREADTH:
+- Extract "incidentArea": the exact Mumbai neighborhood/landmark mentioned (e.g., Powai, IIT Gate, Bhandup, Mulund, Thane, Bandra, Sion, Parel, Dadar, Andheri, Goregaon, Borivali, Ghatkopar, Vikhroli, Kurla, Chembur, Colaba) so the nearest compatible hospital can be routed accurately. Use "Powai" only if no location is mentioned.
 - Handle ANY medical, surgical, toxicological, environmental, pediatric, obstetric, psychiatric, or trauma emergency, including:
   * Animal / Dog / Stray Canine / Monkey / Cat Bites: classify WHO Category I/II/III exposure, vascular/hemorrhage risk, anatomical rabies transit risk (face/neck/hands vs extremities), 15-min soap-and-running-water irrigation, ERIG/HRIG + ARV + TT prophylaxis, and contraindication against tight primary wound suturing or herbal pastes.
   * Snakebites / Ophidism: distinguish neurotoxic (ptosis, diplopia, dysphagia, bulbar/respiratory paralysis) vs hemotoxic/VICC (oozing, hematuria, ecchymosis, 20WBCT coagulopathy), strict limb immobilization at/below heart level, and strict prohibition on tourniquets, incisions, or venom suction.
@@ -56,6 +57,10 @@ STYLE & TECHNICAL RIGOR:
 const TRIAGE_RESPONSE_SCHEMA = {
   type: 'object',
   properties: {
+    incidentArea: {
+      type: 'string',
+      description: 'Mumbai neighborhood or landmark from caller transcript (e.g., Powai, Bhandup, Bandra, Sion, Parel, Dadar, Thane, Mulund, Andheri, Colaba, IIT Gate).',
+    },
     severity: {
       type: 'string',
       enum: ['CRITICAL', 'URGENT', 'STABLE', 'INVALID'],
@@ -108,6 +113,7 @@ const TRIAGE_RESPONSE_SCHEMA = {
     },
   },
   required: [
+    'incidentArea',
     'severity',
     'ambulanceTier',
     'conditionCategory',
@@ -121,6 +127,21 @@ const TRIAGE_RESPONSE_SCHEMA = {
     'requiredPrep',
   ],
 };
+
+interface ParsedLlmTriage {
+  incidentArea?: string;
+  severity?: Severity;
+  ambulanceTier?: 'ALS-ICU' | 'BLS' | 'NONE';
+  conditionCategory?: string;
+  requiredUnit?: string;
+  requiredBedField?: BedField;
+  needsCathLab?: boolean;
+  needsNeuroIcu?: boolean;
+  patientSummary?: string;
+  redFlags?: string[];
+  copilotQuestions?: string[];
+  requiredPrep?: string[];
+}
 
 function normalizeAudioMimeType(rawMime: unknown): string {
   if (typeof rawMime !== 'string') return 'audio/webm';
@@ -151,11 +172,140 @@ function selectAmbulanceUnitId(severity: Severity, tier: 'ALS-ICU' | 'BLS' | 'NO
   return 'MH-01-EM-1095';
 }
 
+function extractPartialJsonPreview(buffer: string): {
+  severity?: string;
+  conditionCategory?: string;
+  incidentArea?: string;
+  patientSummary?: string;
+} {
+  const pickField = (field: string): string | undefined => {
+    const match = buffer.match(new RegExp(`"${field}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)`));
+    if (!match) return undefined;
+    return match[1].replace(/\\"/g, '"').replace(/\\n/g, ' ').trim();
+  };
+  return {
+    severity: pickField('severity'),
+    conditionCategory: pickField('conditionCategory'),
+    incidentArea: pickField('incidentArea'),
+    patientSummary: pickField('patientSummary'),
+  };
+}
+
+function buildTriageResultFromParsed(
+  parsed: ParsedLlmTriage,
+  transcript: string,
+  hospitalList: Hospital[]
+): TriageResult {
+  const validSeverities: Severity[] = ['CRITICAL', 'URGENT', 'STABLE', 'INVALID'];
+  const severity: Severity = validSeverities.includes(parsed.severity as Severity)
+    ? (parsed.severity as Severity)
+    : 'URGENT';
+
+  const validTiers = ['ALS-ICU', 'BLS', 'NONE'] as const;
+  const ambulanceTier: 'ALS-ICU' | 'BLS' | 'NONE' =
+    severity === 'INVALID'
+      ? 'NONE'
+      : validTiers.includes(parsed.ambulanceTier as 'ALS-ICU' | 'BLS' | 'NONE')
+      ? (parsed.ambulanceTier as 'ALS-ICU' | 'BLS' | 'NONE')
+      : severity === 'CRITICAL'
+      ? 'ALS-ICU'
+      : 'BLS';
+
+  const validBedFields: BedField[] = ['ICU_Beds', 'Burn_Beds', 'General_Beds'];
+  const requiredBedField: BedField = validBedFields.includes(parsed.requiredBedField as BedField)
+    ? (parsed.requiredBedField as BedField)
+    : 'General_Beds';
+
+  const conditionCategory = parsed.conditionCategory?.trim() || 'Acute Pre-Hospital Clinical Presentation';
+  const nowStr = new Date().toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+
+  if (severity === 'INVALID') {
+    return {
+      id: `triage-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      severity: 'INVALID',
+      ambulanceTier: 'NONE',
+      ambulanceId: 'NO-DISPATCH',
+      requiredUnit: parsed.requiredUnit?.trim() || 'No Dispatch — Non-Emergency / Invalid Intake',
+      requiredBedField: 'General_Beds',
+      conditionCategory,
+      patientSummary:
+        parsed.patientSummary?.trim() ||
+        'Non-medical or invalid communication detected during intake screening.',
+      redFlags:
+        Array.isArray(parsed.redFlags) && parsed.redFlags.length > 0
+          ? parsed.redFlags.slice(0, 4)
+          : ['Non-medical / invalid intake', 'Zero EMS resource allocation'],
+      copilotQuestions:
+        Array.isArray(parsed.copilotQuestions) && parsed.copilotQuestions.length > 0
+          ? parsed.copilotQuestions.slice(0, 5)
+          : [
+              'Verify emergency intent directly: "Is a patient experiencing acute pain, bleeding, altered consciousness, or dyspnea?"',
+              'Advise caller that 108 emergency channels are reserved strictly for medical and trauma emergencies.',
+            ],
+      requiredPrep: ['No ER Bed Allocated', 'Log Intake Screening Disposition'],
+      assignedHospital: null,
+      bypassedHospitals: [],
+      bedLocked: false,
+      bedNote: 'No ambulance dispatched or hospital bed allocated',
+      rawTranscript: transcript.trim(),
+      timestamp: nowStr,
+      source: 'gemini-live',
+    };
+  }
+
+  const match = matchCompatibleHospital(hospitalList, {
+    requiredBedField,
+    needsCathLab: Boolean(parsed.needsCathLab),
+    needsNeuroIcu: Boolean(parsed.needsNeuroIcu),
+    transcript,
+    incidentAreaHint: parsed.incidentArea,
+  });
+
+  return {
+    id: `triage-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    severity,
+    ambulanceTier,
+    ambulanceId: selectAmbulanceUnitId(severity, ambulanceTier, conditionCategory),
+    requiredUnit: parsed.requiredUnit?.trim() || 'Emergency Resuscitation & Acute Care',
+    requiredBedField,
+    conditionCategory,
+    patientSummary:
+      parsed.patientSummary?.trim() || 'Acute clinical presentation requiring physician assessment.',
+    redFlags:
+      Array.isArray(parsed.redFlags) && parsed.redFlags.length > 0
+        ? parsed.redFlags.slice(0, 5)
+        : ['Clinical triage evaluation indicated'],
+    copilotQuestions:
+      Array.isArray(parsed.copilotQuestions) && parsed.copilotQuestions.length > 0
+        ? parsed.copilotQuestions.slice(0, 5)
+        : ['Assess AVPU responsiveness, respiratory effort, and active bleeding.'],
+    requiredPrep:
+      Array.isArray(parsed.requiredPrep) && parsed.requiredPrep.length > 0
+        ? parsed.requiredPrep.slice(0, 5)
+        : ['Triage Resuscitation Bay & Multiparameter Monitor'],
+    assignedHospital: match.assignedHospital,
+    bypassedHospitals: match.bypassedHospitals,
+    bedLocked: match.bedLocked,
+    bedNote: match.bedNote,
+    rawTranscript: transcript.trim(),
+    timestamp: nowStr,
+    incidentOrigin: match.incidentOrigin,
+    assignedEtaMins: match.assignedEtaMins,
+    etaByHospitalId: match.etaByHospitalId,
+    source: 'gemini-live',
+  };
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '15mb' }));
 
   app.get('/api/health', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.json({
       ok: true,
       transcribeConfigured: Boolean(audioAi),
@@ -163,7 +313,107 @@ async function startServer() {
     });
   });
 
+  app.post('/api/triage/stream', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    if (!textAi) {
+      return res.status(503).json({
+        error: 'Clinical LLM triage service is not configured on the server.',
+      });
+    }
+
+    const { transcript, hospitals } = (req.body ?? {}) as {
+      transcript?: unknown;
+      hospitals?: Hospital[];
+    };
+
+    if (typeof transcript !== 'string' || transcript.trim().length === 0) {
+      return res.status(400).json({ error: 'Non-empty caller transcript is required.' });
+    }
+
+    const hospitalList = Array.isArray(hospitals) ? hospitals : [];
+    let clientClosed = false;
+    req.on('close', () => {
+      clientClosed = true;
+    });
+
+    res.status(200);
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders?.();
+
+    const sendEvent = (event: string, payload: unknown) => {
+      if (clientClosed || res.writableEnded) return;
+      res.write(`event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`);
+    };
+
+    try {
+      sendEvent('stage', { step: 1 });
+
+      const stream = await textAi.interactions.create({
+        model: 'gemini-4-hydrogen',
+        system_instruction: TRIAGE_SYSTEM_INSTRUCTION,
+        input: `Caller transcript:\n"""\n${transcript.trim()}\n"""\n\nReturn the structured clinical triage JSON.`,
+        generation_config: { thinking_level: 'low' },
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: TRIAGE_RESPONSE_SCHEMA,
+        },
+        stream: true,
+        store: false,
+      });
+
+      let rawJson = '';
+      let lastStage = 1;
+      let lastPreviewHash = '';
+
+      for await (const event of stream) {
+        if (clientClosed) break;
+
+        if (event.event_type === 'step.delta' && event.delta.type === 'text' && event.delta.text) {
+          rawJson += event.delta.text;
+          const preview = extractPartialJsonPreview(rawJson);
+          if (preview.conditionCategory && lastStage < 2) {
+            lastStage = 2;
+            sendEvent('stage', { step: 2 });
+          } else if (preview.patientSummary && lastStage < 3) {
+            lastStage = 3;
+            sendEvent('stage', { step: 3 });
+          }
+
+          const previewKey = `${preview.severity ?? ''}|${preview.conditionCategory ?? ''}|${preview.incidentArea ?? ''}|${(preview.patientSummary ?? '').length}`;
+          if (previewKey !== lastPreviewHash) {
+            lastPreviewHash = previewKey;
+            sendEvent('partial', preview);
+          }
+        }
+      }
+
+      if (clientClosed) return;
+
+      const finalJsonText = rawJson.trim();
+      if (!finalJsonText) {
+        sendEvent('error', { error: 'Empty live triage response from Gemini.' });
+        res.end();
+        return;
+      }
+
+      sendEvent('stage', { step: 4 });
+      const parsed = JSON.parse(finalJsonText) as ParsedLlmTriage;
+      const result = buildTriageResultFromParsed(parsed, transcript, hospitalList);
+      sendEvent('result', result);
+      res.end();
+    } catch (err) {
+      if (clientClosed) return;
+      const message = err instanceof Error ? err.message : 'Live clinical triage failed.';
+      sendEvent('error', { error: message });
+      res.end();
+    }
+  });
+
   app.post('/api/triage', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     try {
       if (!textAi) {
         return res.status(503).json({
@@ -200,117 +450,8 @@ async function startServer() {
         return res.status(502).json({ error: 'Empty triage response from model.' });
       }
 
-      const parsed = JSON.parse(rawOutput) as {
-        severity?: Severity;
-        ambulanceTier?: 'ALS-ICU' | 'BLS' | 'NONE';
-        conditionCategory?: string;
-        requiredUnit?: string;
-        requiredBedField?: BedField;
-        needsCathLab?: boolean;
-        needsNeuroIcu?: boolean;
-        patientSummary?: string;
-        redFlags?: string[];
-        copilotQuestions?: string[];
-        requiredPrep?: string[];
-      };
-
-      const validSeverities: Severity[] = ['CRITICAL', 'URGENT', 'STABLE', 'INVALID'];
-      const severity: Severity = validSeverities.includes(parsed.severity as Severity)
-        ? (parsed.severity as Severity)
-        : 'URGENT';
-
-      const validTiers = ['ALS-ICU', 'BLS', 'NONE'] as const;
-      const ambulanceTier: 'ALS-ICU' | 'BLS' | 'NONE' =
-        severity === 'INVALID'
-          ? 'NONE'
-          : validTiers.includes(parsed.ambulanceTier as 'ALS-ICU' | 'BLS' | 'NONE')
-          ? (parsed.ambulanceTier as 'ALS-ICU' | 'BLS' | 'NONE')
-          : severity === 'CRITICAL'
-          ? 'ALS-ICU'
-          : 'BLS';
-
-      const validBedFields: BedField[] = ['ICU_Beds', 'Burn_Beds', 'General_Beds'];
-      const requiredBedField: BedField = validBedFields.includes(parsed.requiredBedField as BedField)
-        ? (parsed.requiredBedField as BedField)
-        : 'General_Beds';
-
-      const conditionCategory = parsed.conditionCategory?.trim() || 'Acute Pre-Hospital Clinical Presentation';
-      const nowStr = new Date().toLocaleTimeString('en-IN', {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-      });
-
-      if (severity === 'INVALID') {
-        const invalidResult: TriageResult = {
-          id: `triage-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          severity: 'INVALID',
-          ambulanceTier: 'NONE',
-          ambulanceId: 'NO-DISPATCH',
-          requiredUnit: parsed.requiredUnit?.trim() || 'No Dispatch — Non-Emergency / Invalid Intake',
-          requiredBedField: 'General_Beds',
-          conditionCategory,
-          patientSummary:
-            parsed.patientSummary?.trim() ||
-            'Non-medical or invalid communication detected during intake screening.',
-          redFlags:
-            Array.isArray(parsed.redFlags) && parsed.redFlags.length > 0
-              ? parsed.redFlags.slice(0, 4)
-              : ['Non-medical / invalid intake', 'Zero EMS resource allocation'],
-          copilotQuestions:
-            Array.isArray(parsed.copilotQuestions) && parsed.copilotQuestions.length > 0
-              ? parsed.copilotQuestions.slice(0, 5)
-              : [
-                  'Verify emergency intent directly: "Is a patient experiencing acute pain, bleeding, altered consciousness, or dyspnea?"',
-                  'Advise caller that 108 emergency channels are reserved strictly for medical and trauma emergencies.',
-                ],
-          requiredPrep: ['No ER Bed Allocated', 'Log Intake Screening Disposition'],
-          assignedHospital: null,
-          bypassedHospitals: [],
-          bedLocked: false,
-          bedNote: 'No ambulance dispatched or hospital bed allocated',
-          rawTranscript: transcript.trim(),
-          timestamp: nowStr,
-        };
-        return res.json(invalidResult);
-      }
-
-      const match = matchCompatibleHospital(hospitalList, {
-        requiredBedField,
-        needsCathLab: Boolean(parsed.needsCathLab),
-        needsNeuroIcu: Boolean(parsed.needsNeuroIcu),
-      });
-
-      const result: TriageResult = {
-        id: `triage-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        severity,
-        ambulanceTier,
-        ambulanceId: selectAmbulanceUnitId(severity, ambulanceTier, conditionCategory),
-        requiredUnit: parsed.requiredUnit?.trim() || 'Emergency Resuscitation & Acute Care',
-        requiredBedField,
-        conditionCategory,
-        patientSummary:
-          parsed.patientSummary?.trim() || 'Acute clinical presentation requiring physician assessment.',
-        redFlags:
-          Array.isArray(parsed.redFlags) && parsed.redFlags.length > 0
-            ? parsed.redFlags.slice(0, 5)
-            : ['Clinical triage evaluation indicated'],
-        copilotQuestions:
-          Array.isArray(parsed.copilotQuestions) && parsed.copilotQuestions.length > 0
-            ? parsed.copilotQuestions.slice(0, 5)
-            : ['Assess AVPU responsiveness, respiratory effort, and active bleeding.'],
-        requiredPrep:
-          Array.isArray(parsed.requiredPrep) && parsed.requiredPrep.length > 0
-            ? parsed.requiredPrep.slice(0, 5)
-            : ['Triage Resuscitation Bay & Multiparameter Monitor'],
-        assignedHospital: match.assignedHospital,
-        bypassedHospitals: match.bypassedHospitals,
-        bedLocked: match.bedLocked,
-        bedNote: match.bedNote,
-        rawTranscript: transcript.trim(),
-        timestamp: nowStr,
-      };
-
+      const parsed = JSON.parse(rawOutput) as ParsedLlmTriage;
+      const result = buildTriageResultFromParsed(parsed, transcript, hospitalList);
       return res.json(result);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Clinical triage failed.';

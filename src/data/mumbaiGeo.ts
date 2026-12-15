@@ -1,3 +1,5 @@
+import { detectIncidentLocation } from '../utils/mumbaiDistance';
+
 export interface SvgPoint {
   x: number;
   y: number;
@@ -19,7 +21,7 @@ export interface ArterialRoad {
 }
 
 export interface OriginLocation {
-  id: 'powai' | 'bhandup' | 'iit-gate';
+  id: string;
   label: string;
   shortLabel: string;
   point: SvgPoint;
@@ -117,30 +119,6 @@ export const LANDMARK_NODES: {
   { label: 'Colaba', x: 152, y: 644, lx: 162, ly: 648, anchor: 'start' },
 ];
 
-export const INCIDENT_ORIGINS: Record<OriginLocation['id'], OriginLocation> = {
-  powai: {
-    id: 'powai',
-    label: 'Powai (Hiranandani Gardens)',
-    shortLabel: 'Powai Origin',
-    point: { x: 220, y: 206 },
-    labelOffset: { dx: -10, dy: 12, anchor: 'end' },
-  },
-  bhandup: {
-    id: 'bhandup',
-    label: 'Bhandup (LBS Marg)',
-    shortLabel: 'Bhandup Origin',
-    point: { x: 258, y: 160 },
-    labelOffset: { dx: -10, dy: 4, anchor: 'end' },
-  },
-  'iit-gate': {
-    id: 'iit-gate',
-    label: 'IIT Bombay Main Gate (JVLR)',
-    shortLabel: 'IIT Gate Origin',
-    point: { x: 220, y: 206 },
-    labelOffset: { dx: -10, dy: 12, anchor: 'end' },
-  },
-};
-
 export const HOSPITAL_NODES: Record<string, HospitalNodeMeta> = {
   H1: {
     shortName: 'Hiranandani',
@@ -175,10 +153,14 @@ export const HOSPITAL_NODES: Record<string, HospitalNodeMeta> = {
 };
 
 export function detectOriginFromTranscript(transcript: string): OriginLocation {
-  const lower = (transcript || '').toLowerCase();
-  if (/bhandup|lbs/.test(lower)) return INCIDENT_ORIGINS.bhandup;
-  if (/iit|main gate|cyclist/.test(lower)) return INCIDENT_ORIGINS['iit-gate'];
-  return INCIDENT_ORIGINS.powai;
+  const loc = detectIncidentLocation(transcript);
+  return {
+    id: loc.id,
+    label: loc.label,
+    shortLabel: loc.shortLabel,
+    point: { x: loc.x, y: loc.y },
+    labelOffset: loc.labelOffset,
+  };
 }
 
 function buildPolylineD(points: SvgPoint[]): string {
@@ -239,7 +221,8 @@ export function interpolatePointOnWaypoints(
 export function buildSimulatedRoute(
   origin: OriginLocation,
   hospitalId: string | null,
-  etaMinutes: number | null
+  etaMinutes: number | null,
+  hospitalName?: string
 ): {
   waypoints: SvgPoint[];
   fullPathD: string;
@@ -257,45 +240,29 @@ export function buildSimulatedRoute(
   }
 
   const end = HOSPITAL_NODES[hospitalId].point;
-  let waypoints: SvgPoint[] = [start, end];
-  let levels: TrafficLevel[] = ['clear'];
-  let trafficNote = `Corridor telemetry active (${etaMinutes ?? '--'} min ETA).`;
+  const dist = Math.hypot(end.x - start.x, end.y - start.y);
+  let waypoints: SvgPoint[];
+  let levels: TrafficLevel[];
 
-  if (hospitalId === 'H1') {
+  if (dist < 45) {
     const mid = { x: Math.round((start.x + end.x) / 2), y: Math.round((start.y + end.y) / 2) };
     waypoints = [start, mid, end];
     levels = ['clear', 'clear'];
-    trafficNote = `JVLR local approach clear (${etaMinutes ?? 6} min ETA).`;
-  } else if (hospitalId === 'H2') {
-    waypoints =
-      origin.id === 'bhandup'
-        ? [start, { x: 270, y: 140 }, end]
-        : [start, { x: 268, y: 202 }, { x: 270, y: 155 }, end];
-    levels = origin.id === 'bhandup' ? ['moderate', 'clear'] : ['moderate', 'clear', 'clear'];
-    trafficNote = `JVLR congested near junction; EEH northbound clear to Mulund (${etaMinutes ?? 14} min ETA).`;
-  } else if (hospitalId === 'H3') {
-    waypoints =
-      origin.id === 'bhandup'
-        ? [start, { x: 274, y: 114 }, { x: 284, y: 78 }, end]
-        : [start, { x: 268, y: 202 }, { x: 274, y: 120 }, { x: 284, y: 78 }, end];
-    levels =
-      origin.id === 'bhandup'
-        ? ['moderate', 'heavy', 'clear']
-        : ['moderate', 'clear', 'heavy', 'clear'];
-    trafficNote = `Heavy congestion near Mulund Check Naka; EEH Thane approach clear (${etaMinutes ?? 18} min ETA).`;
-  } else if (hospitalId === 'H4') {
-    waypoints = [start, { x: 266, y: 202 }, { x: 256, y: 265 }, { x: 236, y: 334 }, end];
-    levels = ['moderate', 'heavy', 'moderate', 'clear'];
-    trafficNote = `Heavy load on EEH southbound near Vikhroli–Chembur; Sion exit moderate (${etaMinutes ?? 22} min ETA).`;
-  } else if (hospitalId === 'H5') {
-    waypoints = [start, { x: 266, y: 202 }, { x: 256, y: 265 }, { x: 222, y: 368 }, end];
-    levels = ['moderate', 'heavy', 'moderate', 'clear'];
-    trafficNote = `EEH southbound congested mid-corridor; Dadar–Parel link clear (${etaMinutes ?? 28} min ETA).`;
-  } else if (hospitalId === 'H6') {
-    waypoints = [start, { x: 168, y: 195 }, { x: 170, y: 275 }, { x: 168, y: 342 }, end];
-    levels = ['heavy', 'heavy', 'moderate', 'clear'];
-    trafficNote = `Congested on JVLR westbound & WEH; Bandra approach moderate (${etaMinutes ?? 26} min ETA).`;
+  } else {
+    const p1 = {
+      x: Math.round(start.x + (end.x - start.x) * 0.34),
+      y: Math.round(start.y + (end.y - start.y) * 0.28),
+    };
+    const p2 = {
+      x: Math.round(start.x + (end.x - start.x) * 0.72),
+      y: Math.round(start.y + (end.y - start.y) * 0.74),
+    };
+    waypoints = [start, p1, p2, end];
+    levels = dist > 150 ? ['moderate', 'heavy', 'clear'] : ['moderate', 'clear', 'clear'];
   }
+
+  const targetLabel = hospitalName || HOSPITAL_NODES[hospitalId].shortName;
+  const trafficNote = `Corridor from ${origin.shortLabel} to ${targetLabel} active (${etaMinutes ?? '--'} min simulated ETA).`;
 
   const segments: RouteSegment[] = [];
   for (let i = 0; i < waypoints.length - 1; i++) {

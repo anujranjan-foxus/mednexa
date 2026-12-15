@@ -1,9 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CorridorTransitProgress } from './components/CorridorTransitProgress';
 import { DispatchConsole } from './components/DispatchConsole';
 import { HospitalERPortal } from './components/HospitalERPortal';
 import { TopHeader } from './components/TopHeader';
-import { postBedUpdateWebhook, runWebhookTriage } from './config/webhooks';
+import {
+  postBedUpdateWebhook,
+  runLiveTriageStream,
+  type StreamPartialPreview,
+} from './config/webhooks';
 import { cloneHospitals, DEMO_PRESETS, INITIAL_HOSPITALS, STORAGE_KEYS } from './data/pranaData';
 import type { BedField, ConsoleTab, Hospital, TriageResult } from './types/triage';
 import { runLocalTriage } from './utils/triageEngine';
@@ -57,41 +61,29 @@ export default function App() {
     safeGetStorage<Hospital[]>(STORAGE_KEYS.hospitals, cloneHospitals(INITIAL_HOSPITALS))
   );
 
-  const [activeTriage, setActiveTriage] = useState<TriageResult>(() => {
-    const saved = safeGetStorage<TriageResult | null>(STORAGE_KEYS.activeTriage, null);
-    if (saved) return saved;
-    const initial = runLocalTriage(DEMO_PRESETS[0].transcript, cloneHospitals(INITIAL_HOSPITALS));
-    safeSetStorage(STORAGE_KEYS.activeTriage, initial);
-    return initial;
-  });
-
-  const [briefs, setBriefs] = useState<TriageResult[]>(() => {
-    const saved = safeGetStorage<TriageResult[] | null>(STORAGE_KEYS.briefs, null);
-    if (saved && saved.length > 0) return saved;
-    const initial = [activeTriage];
-    safeSetStorage(STORAGE_KEYS.briefs, initial);
-    return initial;
-  });
+  // Never load stale cached triage results — always fetch live AI answers on launch
+  const [activeTriage, setActiveTriage] = useState<TriageResult | null>(null);
+  const [briefs, setBriefs] = useState<TriageResult[]>([]);
 
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return false;
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   });
 
-  const [simState, setSimState] = useState<SimState>(() => {
-    const saved = safeGetStorage<SimState | null>(SIM_STORAGE_KEY, null);
-    if (saved && saved.dispatchId === activeTriage.id) return saved;
-    return {
-      dispatchId: activeTriage.id,
-      progress: 0.12,
-      playing: Boolean(activeTriage.assignedHospital),
-    };
+  const [simState, setSimState] = useState<SimState>({
+    dispatchId: '',
+    progress: 0.12,
+    playing: false,
   });
 
-  const [pipelineStep, setPipelineStep] = useState<number>(4);
-  const [pipelineStatus, setPipelineStatus] = useState<'READY' | 'RUNNING' | 'DISPATCHED'>('READY');
-  const timerRef = useRef<number | null>(null);
+  const [pipelineStep, setPipelineStep] = useState<number>(0);
+  const [pipelineStatus, setPipelineStatus] = useState<'READY' | 'RUNNING' | 'DISPATCHED'>('RUNNING');
+  const [livePreview, setLivePreview] = useState<StreamPartialPreview | null>(null);
+  const [triageError, setTriageError] = useState<string | null>(null);
+
   const hospitalsRef = useRef<Hospital[]>(hospitals);
+  const abortRef = useRef<AbortController | null>(null);
+  const requestSeqRef = useRef<number>(0);
 
   useEffect(() => {
     hospitalsRef.current = hospitals;
@@ -110,7 +102,7 @@ export default function App() {
   }, [theme]);
 
   useEffect(() => {
-    if (!simState.playing || prefersReducedMotion || !activeTriage.assignedHospital) {
+    if (!simState.playing || prefersReducedMotion || !activeTriage?.assignedHospital) {
       return;
     }
 
@@ -143,7 +135,125 @@ export default function App() {
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [simState.playing, prefersReducedMotion, activeTriage.assignedHospital, simState.dispatchId]);
+  }, [simState.playing, prefersReducedMotion, activeTriage?.assignedHospital, simState.dispatchId]);
+
+  const commitTriageResult = useCallback((result: TriageResult, lockBed: boolean) => {
+    setTriageError(null);
+    setLivePreview(null);
+    setPipelineStep(4);
+
+    if (result.severity === 'INVALID') {
+      setActiveTriage(result);
+      const idleSim: SimState = {
+        dispatchId: result.id,
+        progress: 0,
+        playing: false,
+      };
+      setSimState(idleSim);
+      safeSetStorage(SIM_STORAGE_KEY, idleSim);
+      setPipelineStatus('READY');
+      return;
+    }
+
+    const currentHospitals = hospitalsRef.current;
+    const nextHospitals = lockBed
+      ? currentHospitals.map((h) => {
+          if (result.assignedHospital && h.id === result.assignedHospital.id) {
+            return {
+              ...h,
+              [result.requiredBedField]: Math.max(0, h[result.requiredBedField] - 1),
+            };
+          }
+          return h;
+        })
+      : currentHospitals;
+
+    if (lockBed) {
+      hospitalsRef.current = nextHospitals;
+      setHospitals(nextHospitals);
+      safeSetStorage(STORAGE_KEYS.hospitals, nextHospitals);
+    }
+
+    setActiveTriage(result);
+    setBriefs((prevBriefs) => {
+      if (!lockBed && prevBriefs.length > 0) return prevBriefs;
+      return [result, ...prevBriefs.slice(0, 19)];
+    });
+
+    const nextSim: SimState = {
+      dispatchId: result.id,
+      progress: lockBed ? 0 : 0.12,
+      playing: Boolean(result.assignedHospital),
+    };
+    setSimState(nextSim);
+    safeSetStorage(SIM_STORAGE_KEY, nextSim);
+    setPipelineStatus('DISPATCHED');
+  }, []);
+
+  const executeLiveTriage = useCallback(
+    async (inputTranscript: string, options?: { lockBed?: boolean }) => {
+      const clean = inputTranscript.trim();
+      if (!clean) return;
+
+      const lockBed = options?.lockBed ?? true;
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+      const seq = ++requestSeqRef.current;
+
+      setPipelineStatus('RUNNING');
+      setPipelineStep(1);
+      setLivePreview(null);
+      setTriageError(null);
+
+      const outcome = await runLiveTriageStream(clean, hospitalsRef.current, {
+        signal: controller.signal,
+        onStage: (step) => {
+          if (requestSeqRef.current === seq) {
+            setPipelineStep(step);
+          }
+        },
+        onPartial: (preview) => {
+          if (requestSeqRef.current === seq) {
+            setLivePreview(preview);
+          }
+        },
+      });
+
+      if (requestSeqRef.current !== seq || outcome.status === 'aborted') {
+        return;
+      }
+
+      if (outcome.status === 'ok') {
+        commitTriageResult(outcome.result, lockBed);
+        return;
+      }
+
+      if (outcome.status === 'unconfigured') {
+        const localResult = runLocalTriage(clean, hospitalsRef.current);
+        commitTriageResult(localResult, lockBed);
+        return;
+      }
+
+      setLivePreview(null);
+      setPipelineStatus('READY');
+      setPipelineStep(0);
+      setTriageError(outcome.message);
+    },
+    [commitTriageResult]
+  );
+
+  // Fetch direct live AI assessment for initial call on mount
+  useEffect(() => {
+    void executeLiveTriage(DEMO_PRESETS[0].transcript, { lockBed: false });
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, [executeLiveTriage]);
+
+  const handleRunTriage = (inputTranscript: string) => {
+    void executeLiveTriage(inputTranscript, { lockBed: true });
+  };
 
   const handleToggleTheme = () => {
     setTheme((prev) => {
@@ -166,104 +276,13 @@ export default function App() {
         const nextSim = safeGetStorage<SimState | null>(SIM_STORAGE_KEY, null);
         if (nextSim) setSimState(nextSim);
       }
-      if (
-        e.key === STORAGE_KEYS.hospitals ||
-        e.key === STORAGE_KEYS.briefs ||
-        e.key === STORAGE_KEYS.activeTriage
-      ) {
+      if (e.key === STORAGE_KEYS.hospitals) {
         setHospitals(safeGetStorage<Hospital[]>(STORAGE_KEYS.hospitals, cloneHospitals(INITIAL_HOSPITALS)));
-        setBriefs((prev) => safeGetStorage<TriageResult[]>(STORAGE_KEYS.briefs, prev));
-        setActiveTriage((prev) => safeGetStorage<TriageResult>(STORAGE_KEYS.activeTriage, prev));
       }
     };
     window.addEventListener('storage', handleStorage);
     return () => window.removeEventListener('storage', handleStorage);
   }, []);
-
-  useEffect(() => {
-    return () => {
-      if (timerRef.current !== null) {
-        window.clearInterval(timerRef.current);
-      }
-    };
-  }, []);
-
-  const handleRunTriage = (inputTranscript: string) => {
-    if (!inputTranscript || pipelineStatus === 'RUNNING') return;
-
-    if (timerRef.current !== null) {
-      window.clearInterval(timerRef.current);
-    }
-
-    setPipelineStatus('RUNNING');
-    setPipelineStep(0);
-
-    const webhookPromise = runWebhookTriage(inputTranscript, hospitalsRef.current);
-
-    let step = 0;
-    timerRef.current = window.setInterval(() => {
-      step += 1;
-      if (step <= 4) {
-        setPipelineStep(step);
-      } else {
-        if (timerRef.current !== null) {
-          window.clearInterval(timerRef.current);
-          timerRef.current = null;
-        }
-
-        void webhookPromise.then((webhookResult) => {
-          const currentHospitals = hospitalsRef.current;
-          const result = webhookResult ?? runLocalTriage(inputTranscript, currentHospitals);
-
-          // Invalid / non-emergency queries do not lock beds or create hospital ER briefs
-          if (result.severity === 'INVALID') {
-            setActiveTriage(result);
-            safeSetStorage(STORAGE_KEYS.activeTriage, result);
-            const idleSim: SimState = {
-              dispatchId: result.id,
-              progress: 0,
-              playing: false,
-            };
-            setSimState(idleSim);
-            safeSetStorage(SIM_STORAGE_KEY, idleSim);
-            setPipelineStatus('READY');
-            return;
-          }
-
-          const nextHospitals = currentHospitals.map((h) => {
-            if (result.assignedHospital && h.id === result.assignedHospital.id) {
-              return {
-                ...h,
-                [result.requiredBedField]: Math.max(0, h[result.requiredBedField] - 1),
-              };
-            }
-            return h;
-          });
-
-          hospitalsRef.current = nextHospitals;
-          setHospitals(nextHospitals);
-          setActiveTriage(result);
-          setBriefs((prevBriefs) => {
-            const nextBriefs = [result, ...prevBriefs];
-            safeSetStorage(STORAGE_KEYS.briefs, nextBriefs);
-            return nextBriefs;
-          });
-
-          const nextSim: SimState = {
-            dispatchId: result.id,
-            progress: 0,
-            playing: Boolean(result.assignedHospital),
-          };
-          setSimState(nextSim);
-
-          safeSetStorage(STORAGE_KEYS.hospitals, nextHospitals);
-          safeSetStorage(STORAGE_KEYS.activeTriage, result);
-          safeSetStorage(SIM_STORAGE_KEY, nextSim);
-          setPipelineStatus('DISPATCHED');
-        });
-      }
-    }, 180);
-  };
 
   const handleSendErPrepOverview = (triageId: string) => {
     const sentAt = new Date().toLocaleTimeString('en-IN', {
@@ -273,17 +292,11 @@ export default function App() {
     });
 
     setActiveTriage((prev) => {
-      if (prev.id !== triageId) return prev;
-      const updated = { ...prev, erPrepSentAt: sentAt };
-      safeSetStorage(STORAGE_KEYS.activeTriage, updated);
-      return updated;
+      if (!prev || prev.id !== triageId) return prev;
+      return { ...prev, erPrepSentAt: sentAt };
     });
 
-    setBriefs((prev) => {
-      const updated = prev.map((b) => (b.id === triageId ? { ...b, erPrepSentAt: sentAt } : b));
-      safeSetStorage(STORAGE_KEYS.briefs, updated);
-      return updated;
-    });
+    setBriefs((prev) => prev.map((b) => (b.id === triageId ? { ...b, erPrepSentAt: sentAt } : b)));
   };
 
   const handleAdjustBed = (hospitalId: string, field: BedField, delta: number) => {
@@ -304,33 +317,24 @@ export default function App() {
   };
 
   const handleResetDemo = () => {
-    if (timerRef.current !== null) {
-      window.clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
     const freshHospitals = cloneHospitals(INITIAL_HOSPITALS);
     const defaultTranscript = DEMO_PRESETS[0].transcript;
-    const initialTriage = runLocalTriage(defaultTranscript, freshHospitals);
-    const initialBriefs = [initialTriage];
-    const nextSim: SimState = {
-      dispatchId: initialTriage.id,
-      progress: 0.12,
-      playing: true,
-    };
 
     hospitalsRef.current = freshHospitals;
     setHospitals(freshHospitals);
     setTranscript(defaultTranscript);
-    setActiveTriage(initialTriage);
-    setBriefs(initialBriefs);
-    setSimState(nextSim);
-    setPipelineStep(4);
-    setPipelineStatus('READY');
+    setBriefs([]);
+    setActiveTriage(null);
 
     safeSetStorage(STORAGE_KEYS.hospitals, freshHospitals);
-    safeSetStorage(STORAGE_KEYS.activeTriage, initialTriage);
-    safeSetStorage(STORAGE_KEYS.briefs, initialBriefs);
-    safeSetStorage(SIM_STORAGE_KEY, nextSim);
+    try {
+      window.localStorage.removeItem(STORAGE_KEYS.activeTriage);
+      window.localStorage.removeItem(STORAGE_KEYS.briefs);
+    } catch {
+      // ignore
+    }
+
+    void executeLiveTriage(defaultTranscript, { lockBed: false });
   };
 
   const handleToggleSimPlay = () => {
@@ -348,7 +352,7 @@ export default function App() {
 
   const handleReplaySim = () => {
     const next: SimState = {
-      dispatchId: activeTriage.id,
+      dispatchId: activeTriage?.id ?? '',
       progress: 0,
       playing: !prefersReducedMotion,
     };
@@ -357,7 +361,11 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-surface text-on-surface font-body">
+    <div
+      className={`min-h-screen flex flex-col bg-surface text-on-surface font-body ${
+        activeTab === 'dispatch' ? 'lg:h-screen lg:overflow-hidden' : ''
+      }`}
+    >
       <TopHeader
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -367,7 +375,11 @@ export default function App() {
         onToggleTheme={handleToggleTheme}
       />
 
-      <main className="flex-1 w-full max-w-[1680px] mx-auto p-2.5 md:p-3 flex flex-col">
+      <main
+        className={`flex-1 w-full max-w-[1680px] mx-auto p-2 flex flex-col ${
+          activeTab === 'dispatch' ? 'lg:min-h-0 lg:overflow-hidden' : 'md:p-3'
+        }`}
+      >
         {activeTab === 'dispatch' && (
           <DispatchConsole
             transcript={transcript}
@@ -375,6 +387,8 @@ export default function App() {
             activeTriage={activeTriage}
             pipelineStep={pipelineStep}
             pipelineStatus={pipelineStatus}
+            livePreview={livePreview}
+            triageError={triageError}
             onRunTriage={handleRunTriage}
             onSendErPrepOverview={handleSendErPrepOverview}
           />
@@ -396,7 +410,7 @@ export default function App() {
           <HospitalERPortal
             hospitals={hospitals}
             briefs={briefs}
-            activeTriageId={activeTriage.id}
+            activeTriageId={activeTriage?.id ?? ''}
             simProgress={simState.progress}
             prefersReducedMotion={prefersReducedMotion}
             onAdjustBed={handleAdjustBed}

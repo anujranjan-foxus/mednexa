@@ -23,6 +23,15 @@ export interface BypassedHospital {
   reason: string;
 }
 
+export interface IncidentOriginSummary {
+  id: string;
+  label: string;
+  shortLabel: string;
+  x: number;
+  y: number;
+  labelOffset: { dx: number; dy: number; anchor: 'start' | 'end' };
+}
+
 export interface TriageResult {
   id: string;
   severity: Severity;
@@ -42,6 +51,10 @@ export interface TriageResult {
   rawTranscript: string;
   timestamp: string;
   erPrepSentAt?: string;
+  incidentOrigin?: IncidentOriginSummary;
+  assignedEtaMins?: number;
+  etaByHospitalId?: Record<string, number>;
+  source?: 'gemini-live' | 'webhook-live' | 'local-fallback';
 }
 
 export interface DemoPreset {
