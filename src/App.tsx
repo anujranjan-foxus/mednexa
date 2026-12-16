@@ -13,7 +13,7 @@ import type { BedField, ConsoleTab, Hospital, TriageResult } from './types/triag
 import { runLocalTriage } from './utils/triageEngine';
 
 const THEME_STORAGE_KEY = 'mednexa_theme_v1';
-const SIM_STORAGE_KEY = 'pranaroute_sim_v1';
+const SIM_STORAGE_KEY = 'mednexa_sim_v1';
 const SIM_DURATION_SECONDS = 28;
 
 interface SimState {

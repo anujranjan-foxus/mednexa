@@ -12,28 +12,32 @@ const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
 
-const textAi = process.env.GEMINI_API_KEY
-  ? new GoogleGenAI({
-      apiKey: process.env.GEMINI_API_KEY,
-      httpOptions: {
-        headers: {
-          'User-Agent': 'aistudio-build',
-        },
+function getTextAi(): GoogleGenAI | null {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return null;
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
       },
-    })
-  : null;
+    },
+  });
+}
 
-const audioAi = process.env.GEMINI_API_KEY
-  ? new GoogleGenAI({
-      apiKey: process.env.GEMINI_API_KEY,
-      apiVersion: 'v1beta',
-      httpOptions: {
-        headers: {
-          'User-Agent': 'aistudio-build',
-        },
+function getAudioAi(): GoogleGenAI | null {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return null;
+  return new GoogleGenAI({
+    apiKey,
+    apiVersion: 'v1beta',
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
       },
-    })
-  : null;
+    },
+  });
+}
 
 const TRIAGE_SYSTEM_INSTRUCTION = `You are an expert Pre-Hospital Emergency Medical Dispatcher & Clinical Assessment Physician AI for Mumbai Emergency Services (NHM Protocol).
 Analyze the caller transcript (English, Hindi, Hinglish, or Marathi-accented phrasing) and output precise structured clinical assessment JSON.
@@ -304,18 +308,32 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: '15mb' }));
 
+  // Global CORS and preflight handling for all /api endpoints to prevent HTTP 405 Method Not Allowed
+  app.use('/api', (req, res, next) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, HEAD');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Accept, Authorization');
+    if (req.method === 'OPTIONS') {
+      return res.status(204).end();
+    }
+    next();
+  });
+
   app.get('/api/health', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const textClient = getTextAi();
+    const audioClient = getAudioAi();
     res.json({
       ok: true,
-      transcribeConfigured: Boolean(audioAi),
-      triageConfigured: Boolean(textAi),
+      transcribeConfigured: Boolean(audioClient),
+      triageConfigured: Boolean(textClient),
     });
   });
 
   app.post('/api/triage/stream', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-    if (!textAi) {
+    const textClient = getTextAi();
+    if (!textClient) {
       return res.status(503).json({
         error: 'Clinical LLM triage service is not configured on the server.',
       });
@@ -350,7 +368,7 @@ async function startServer() {
     try {
       sendEvent('stage', { step: 1 });
 
-      const stream = await textAi.interactions.create({
+      const stream = await textClient.interactions.create({
         model: 'gemini-4-hydrogen',
         system_instruction: TRIAGE_SYSTEM_INSTRUCTION,
         input: `Caller transcript:\n"""\n${transcript.trim()}\n"""\n\nReturn the structured clinical triage JSON.`,
@@ -412,10 +430,33 @@ async function startServer() {
     }
   });
 
+  // Explicit GET and fallback handlers on /api/triage/stream to ensure no 405 Method Not Allowed
+  app.get('/api/triage/stream', (_req, res) => {
+    const textClient = getTextAi();
+    res.json({
+      ok: true,
+      service: 'MedNexa Emergency Assessment Stream',
+      method: 'POST',
+      configured: Boolean(textClient),
+    });
+  });
+
+  app.all('/api/triage/stream', (req, res) => {
+    res.setHeader('Allow', 'GET, POST, OPTIONS, HEAD');
+    if (req.method === 'HEAD') return res.status(200).end();
+    return res.status(200).json({
+      ok: true,
+      service: 'MedNexa Emergency Assessment Stream',
+      acceptedMethod: 'POST',
+      receivedMethod: req.method,
+    });
+  });
+
   app.post('/api/triage', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     try {
-      if (!textAi) {
+      const textClient = getTextAi();
+      if (!textClient) {
         return res.status(503).json({
           error: 'Clinical LLM triage service is not configured on the server.',
         });
@@ -432,7 +473,7 @@ async function startServer() {
 
       const hospitalList = Array.isArray(hospitals) ? hospitals : [];
 
-      const interaction = await textAi.interactions.create({
+      const interaction = await textClient.interactions.create({
         model: 'gemini-4-hydrogen',
         system_instruction: TRIAGE_SYSTEM_INSTRUCTION,
         input: `Caller transcript:\n"""\n${transcript.trim()}\n"""\n\nReturn the structured clinical triage JSON.`,
@@ -459,9 +500,32 @@ async function startServer() {
     }
   });
 
+  // Explicit GET and fallback handlers on /api/triage to ensure no 405 Method Not Allowed
+  app.get('/api/triage', (_req, res) => {
+    const textClient = getTextAi();
+    res.json({
+      ok: true,
+      service: 'MedNexa Emergency Assessment',
+      method: 'POST',
+      configured: Boolean(textClient),
+    });
+  });
+
+  app.all('/api/triage', (req, res) => {
+    res.setHeader('Allow', 'GET, POST, OPTIONS, HEAD');
+    if (req.method === 'HEAD') return res.status(200).end();
+    return res.status(200).json({
+      ok: true,
+      service: 'MedNexa Emergency Assessment',
+      acceptedMethod: 'POST',
+      receivedMethod: req.method,
+    });
+  });
+
   app.post('/api/transcribe', async (req, res) => {
     try {
-      if (!audioAi) {
+      const audioClient = getAudioAi();
+      if (!audioClient) {
         return res.status(503).json({
           error: 'Audio transcription service is not configured on the server.',
         });
@@ -478,7 +542,7 @@ async function startServer() {
           ? 'Hindi or Hinglish emergency call'
           : 'Indian English, Hindi, or Hinglish emergency call';
 
-      const interaction = await audioAi.interactions.create({
+      const interaction = await audioClient.interactions.create({
         model: 'gemini-3.5-transcribe',
         input: [
           {
@@ -500,6 +564,28 @@ async function startServer() {
       const message = err instanceof Error ? err.message : 'Transcription failed.';
       return res.status(500).json({ error: message });
     }
+  });
+
+  // Explicit GET and fallback handlers on /api/transcribe to ensure no 405 Method Not Allowed
+  app.get('/api/transcribe', (_req, res) => {
+    const audioClient = getAudioAi();
+    res.json({
+      ok: true,
+      service: 'MedNexa Audio Transcription',
+      method: 'POST',
+      configured: Boolean(audioClient),
+    });
+  });
+
+  app.all('/api/transcribe', (req, res) => {
+    res.setHeader('Allow', 'GET, POST, OPTIONS, HEAD');
+    if (req.method === 'HEAD') return res.status(200).end();
+    return res.status(200).json({
+      ok: true,
+      service: 'MedNexa Audio Transcription',
+      acceptedMethod: 'POST',
+      receivedMethod: req.method,
+    });
   });
 
   if (process.env.NODE_ENV !== 'production') {

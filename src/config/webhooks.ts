@@ -83,24 +83,22 @@ export async function runLiveTriageStream(
           timestamp: new Date().toISOString(),
         }),
       });
-      if (!response.ok) {
+      if (response.ok) {
+        callbacks?.onStage?.(4);
+        const data = (await response.json()) as Partial<TriageResult>;
+        const normalized = normalizeTriagePayload(data, transcript, 'webhook-live');
+        if (normalized) {
+          return { status: 'ok', result: normalized };
+        }
+      } else if (response.status !== 405 && response.status !== 503 && response.status !== 404) {
         return { status: 'error', message: `Webhook returned HTTP ${response.status}.` };
       }
-      callbacks?.onStage?.(4);
-      const data = (await response.json()) as Partial<TriageResult>;
-      const normalized = normalizeTriagePayload(data, transcript, 'webhook-live');
-      if (!normalized) {
-        return { status: 'error', message: 'Webhook returned incomplete triage payload.' };
-      }
-      return { status: 'ok', result: normalized };
+      // If webhook returned 405, 503, or 404, fall through seamlessly to try server /api/triage/stream
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         return { status: 'aborted' };
       }
-      return {
-        status: 'error',
-        message: err instanceof Error ? err.message : 'Failed to reach triage webhook.',
-      };
+      // network/fetch error on external webhook falls through to server stream
     }
   }
 
@@ -120,7 +118,35 @@ export async function runLiveTriageStream(
       }),
     });
 
-    if (response.status === 503) {
+    // If streaming SSE endpoint returns 405 Method Not Allowed, attempt non-streaming POST /api/triage
+    if (response.status === 405) {
+      try {
+        const fallbackRes = await fetch('/api/triage', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          cache: 'no-store',
+          signal: callbacks?.signal,
+          body: JSON.stringify({
+            transcript,
+            hospitals,
+            timestamp: new Date().toISOString(),
+          }),
+        });
+        if (fallbackRes.ok) {
+          const fallbackData = (await fallbackRes.json()) as Partial<TriageResult>;
+          const normalized = normalizeTriagePayload(fallbackData, transcript, 'gemini-live');
+          if (normalized) {
+            callbacks?.onStage?.(4);
+            return { status: 'ok', result: normalized };
+          }
+        }
+      } catch {
+        // proceed to unconfigured fallback
+      }
+      return { status: 'unconfigured' };
+    }
+
+    if (response.status === 503 || response.status === 404) {
       return { status: 'unconfigured' };
     }
 
