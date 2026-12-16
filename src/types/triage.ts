@@ -73,3 +73,10 @@ export interface DemoPreset {
   severity: Severity;
   transcript: string;
 }
+
+export interface AdvisoryResult {
+  suggestions: string[];
+  updatedAt: string;
+  source: 'gemini-live' | 'local-fallback';
+}
+

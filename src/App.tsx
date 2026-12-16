@@ -4,23 +4,53 @@ import { DispatchConsole } from './components/DispatchConsole';
 import { HospitalERPortal } from './components/HospitalERPortal';
 import { TopHeader } from './components/TopHeader';
 import {
+  fetchLiveAdvisory,
+  fetchSharedState,
   postBedUpdateWebhook,
+  pushSharedState,
   runLiveTriageStream,
+  type SharedSystemPayload,
   type StreamPartialPreview,
 } from './config/webhooks';
 import { cloneHospitals, DEMO_PRESETS, INITIAL_HOSPITALS, STORAGE_KEYS } from './data/pranaData';
 import { getDefaultTreatmentsForHospital } from './data/treatmentPresets';
 import type { BedField, ConsoleTab, Hospital, HospitalTreatment, TriageResult } from './types/triage';
-import { runLocalTriage } from './utils/triageEngine';
+import { generateLocalAdvisory, runLocalTriage } from './utils/triageEngine';
 
 const THEME_STORAGE_KEY = 'mednexa_theme_v1';
 const SIM_STORAGE_KEY = 'mednexa_sim_v1';
+const SYNC_CHANNEL_NAME = 'mednexa_sync_channel_v1';
 const SIM_DURATION_SECONDS = 28;
 
 interface SimState {
   dispatchId: string;
   progress: number;
   playing: boolean;
+}
+
+interface SyncBroadcastMessage {
+  type: 'STATE_SYNC';
+  originId: string;
+  hospitals?: Hospital[];
+  briefs?: TriageResult[];
+  activeTriage?: TriageResult | null;
+}
+
+function getTabFromPathname(pathname: string): ConsoleTab {
+  const clean = pathname.toLowerCase().replace(/\/+$/, '') || '/';
+  if (clean === '/erhospitalportal' || clean.startsWith('/erhospitalportal/')) {
+    return 'er-portal';
+  }
+  if (clean === '/corridor' || clean.startsWith('/corridor/')) {
+    return 'corridor';
+  }
+  return 'dispatch';
+}
+
+function getPathnameForTab(tab: ConsoleTab): string {
+  if (tab === 'er-portal') return '/erhospitalportal';
+  if (tab === 'corridor') return '/corridor';
+  return '/';
 }
 
 function safeGetStorage<T>(key: string, fallback: T): T {
@@ -55,7 +85,9 @@ function getInitialTheme(): 'light' | 'dark' {
 
 export default function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>(getInitialTheme);
-  const [activeTab, setActiveTab] = useState<ConsoleTab>('dispatch');
+  const [activeTab, setActiveTab] = useState<ConsoleTab>(() =>
+    typeof window !== 'undefined' ? getTabFromPathname(window.location.pathname) : 'dispatch'
+  );
   const [transcript, setTranscript] = useState<string>(DEMO_PRESETS[0].transcript);
 
   const [hospitals, setHospitals] = useState<Hospital[]>(() =>
@@ -64,33 +96,193 @@ export default function App() {
     )
   );
 
-  // Never load stale cached triage results — always fetch live AI answers on launch
+  // Never pre-populate clinical assessment, unit tier, specialty, or hospital until "Run Dispatch" is clicked
   const [activeTriage, setActiveTriage] = useState<TriageResult | null>(null);
-  const [briefs, setBriefs] = useState<TriageResult[]>([]);
+  const [briefs, setBriefs] = useState<TriageResult[]>(() =>
+    safeGetStorage<TriageResult[]>(STORAGE_KEYS.briefs, [])
+  );
 
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return false;
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   });
 
-  const [simState, setSimState] = useState<SimState>({
-    dispatchId: '',
-    progress: 0.12,
-    playing: false,
-  });
+  const [simState, setSimState] = useState<SimState>(() =>
+    safeGetStorage<SimState>(SIM_STORAGE_KEY, {
+      dispatchId: '',
+      progress: 0.12,
+      playing: false,
+    })
+  );
 
   const [pipelineStep, setPipelineStep] = useState<number>(0);
-  const [pipelineStatus, setPipelineStatus] = useState<'READY' | 'RUNNING' | 'DISPATCHED'>('RUNNING');
+  const [pipelineStatus, setPipelineStatus] = useState<'READY' | 'RUNNING' | 'DISPATCHED'>('READY');
   const [livePreview, setLivePreview] = useState<StreamPartialPreview | null>(null);
   const [triageError, setTriageError] = useState<string | null>(null);
 
+  // Silent 7-second Dispatcher Follow-Up & Clinical Advisory state (strictly 2 suggestions)
+  const [advisorySuggestions, setAdvisorySuggestions] = useState<string[]>([]);
+  const [advisoryUpdatedAt, setAdvisoryUpdatedAt] = useState<string | null>(null);
+  const [advisorySource, setAdvisorySource] = useState<'gemini-live' | 'local-fallback' | null>(null);
+
   const hospitalsRef = useRef<Hospital[]>(hospitals);
+  const briefsRef = useRef<TriageResult[]>(briefs);
+  const activeTriageRef = useRef<TriageResult | null>(activeTriage);
+  const transcriptRef = useRef<string>(transcript);
+  const lastAdvisoryTranscriptRef = useRef<string>('');
+  const advisoryAbortRef = useRef<AbortController | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const requestSeqRef = useRef<number>(0);
+  const tabOriginIdRef = useRef<string>(`tab-${Math.random().toString(36).slice(2, 10)}`);
+  const broadcastChannelRef = useRef<BroadcastChannel | null>(null);
 
   useEffect(() => {
     hospitalsRef.current = hospitals;
   }, [hospitals]);
+
+  useEffect(() => {
+    briefsRef.current = briefs;
+  }, [briefs]);
+
+  useEffect(() => {
+    activeTriageRef.current = activeTriage;
+  }, [activeTriage]);
+
+  useEffect(() => {
+    transcriptRef.current = transcript;
+  }, [transcript]);
+
+  // URL route syncing (/ , /corridor , /erhospitalportal)
+  const handleSelectTab = useCallback((tab: ConsoleTab) => {
+    setActiveTab(tab);
+    const targetPath = getPathnameForTab(tab);
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({ tab }, '', targetPath);
+    }
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setActiveTab(getTabFromPathname(window.location.pathname));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  // Broadcast + server sync helper so separate /erhospitalportal page stays live-synced
+  const syncAcrossPages = useCallback(
+    (payload: {
+      hospitals?: Hospital[];
+      briefs?: TriageResult[];
+      activeTriage?: TriageResult | null;
+    }) => {
+      if (payload.hospitals !== undefined) {
+        safeSetStorage(STORAGE_KEYS.hospitals, payload.hospitals);
+      }
+      if (payload.briefs !== undefined) {
+        safeSetStorage(STORAGE_KEYS.briefs, payload.briefs);
+      }
+
+      if (broadcastChannelRef.current) {
+        const msg: SyncBroadcastMessage = {
+          type: 'STATE_SYNC',
+          originId: tabOriginIdRef.current,
+          ...payload,
+        };
+        try {
+          broadcastChannelRef.current.postMessage(msg);
+        } catch {
+          // ignore closed channel
+        }
+      }
+
+      void pushSharedState(payload);
+    },
+    []
+  );
+
+  // Initialize BroadcastChannel, server state hydration, and SSE /api/state/stream subscription
+  useEffect(() => {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const channel = new BroadcastChannel(SYNC_CHANNEL_NAME);
+      broadcastChannelRef.current = channel;
+      channel.onmessage = (event: MessageEvent<SyncBroadcastMessage>) => {
+        const msg = event.data;
+        if (!msg || msg.type !== 'STATE_SYNC' || msg.originId === tabOriginIdRef.current) return;
+
+        if (Array.isArray(msg.hospitals)) {
+          const hydrated = cloneHospitals(msg.hospitals);
+          hospitalsRef.current = hydrated;
+          setHospitals(hydrated);
+          safeSetStorage(STORAGE_KEYS.hospitals, hydrated);
+        }
+        if (Array.isArray(msg.briefs)) {
+          briefsRef.current = msg.briefs;
+          setBriefs(msg.briefs);
+          safeSetStorage(STORAGE_KEYS.briefs, msg.briefs);
+        }
+        if (msg.activeTriage !== undefined) {
+          activeTriageRef.current = msg.activeTriage;
+          setActiveTriage(msg.activeTriage);
+          if (msg.activeTriage === null) {
+            setPipelineStatus('READY');
+            setPipelineStep(0);
+          } else {
+            setPipelineStatus(msg.activeTriage.severity === 'INVALID' ? 'READY' : 'DISPATCHED');
+            setPipelineStep(4);
+          }
+        }
+      };
+    }
+
+    let active = true;
+    void fetchSharedState().then((remote) => {
+      if (!active || !remote || remote.version === 0) return;
+      if (Array.isArray(remote.hospitals)) {
+        const hydrated = cloneHospitals(remote.hospitals);
+        hospitalsRef.current = hydrated;
+        setHospitals(hydrated);
+        safeSetStorage(STORAGE_KEYS.hospitals, hydrated);
+      }
+      if (Array.isArray(remote.briefs)) {
+        briefsRef.current = remote.briefs;
+        setBriefs(remote.briefs);
+        safeSetStorage(STORAGE_KEYS.briefs, remote.briefs);
+      }
+    });
+
+    let eventSource: EventSource | null = null;
+    if (typeof EventSource !== 'undefined') {
+      eventSource = new EventSource('/api/state/stream');
+      eventSource.addEventListener('state', (ev: MessageEvent) => {
+        try {
+          const remote = JSON.parse(ev.data) as SharedSystemPayload;
+          if (!remote || remote.version === 0) return;
+
+          if (Array.isArray(remote.hospitals)) {
+            const hydrated = cloneHospitals(remote.hospitals);
+            hospitalsRef.current = hydrated;
+            setHospitals(hydrated);
+            safeSetStorage(STORAGE_KEYS.hospitals, hydrated);
+          }
+          if (Array.isArray(remote.briefs)) {
+            briefsRef.current = remote.briefs;
+            setBriefs(remote.briefs);
+            safeSetStorage(STORAGE_KEYS.briefs, remote.briefs);
+          }
+        } catch {
+          // ignore malformed SSE state
+        }
+      });
+    }
+
+    return () => {
+      active = false;
+      eventSource?.close();
+      broadcastChannelRef.current?.close();
+      broadcastChannelRef.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     if (!window.matchMedia) return;
@@ -140,58 +332,132 @@ export default function App() {
     return () => cancelAnimationFrame(rafId);
   }, [simState.playing, prefersReducedMotion, activeTriage?.assignedHospital, simState.dispatchId]);
 
-  const commitTriageResult = useCallback((result: TriageResult, lockBed: boolean) => {
-    setTriageError(null);
-    setLivePreview(null);
-    setPipelineStep(4);
+  // Silent 7-second whole-transcript analyzer -> updates strictly 2 bullet suggestions
+  const runSilentAdvisory = useCallback(async (textToAnalyze: string) => {
+    const clean = textToAnalyze.trim();
+    if (clean.length < 4) return;
 
-    if (result.severity === 'INVALID') {
-      setActiveTriage(result);
-      const idleSim: SimState = {
-        dispatchId: result.id,
-        progress: 0,
-        playing: false,
-      };
-      setSimState(idleSim);
-      safeSetStorage(SIM_STORAGE_KEY, idleSim);
-      setPipelineStatus('READY');
+    advisoryAbortRef.current?.abort();
+    const controller = new AbortController();
+    advisoryAbortRef.current = controller;
+    lastAdvisoryTranscriptRef.current = clean;
+
+    const outcome = await fetchLiveAdvisory(clean, controller.signal);
+    if (outcome.status === 'aborted') return;
+
+    if (outcome.status === 'ok' && outcome.suggestions.length > 0) {
+      setAdvisorySuggestions(outcome.suggestions.slice(0, 2));
+      setAdvisoryUpdatedAt(outcome.updatedAt);
+      setAdvisorySource(outcome.source);
       return;
     }
 
-    const currentHospitals = hospitalsRef.current;
-    const nextHospitals = lockBed
-      ? currentHospitals.map((h) => {
-          if (result.assignedHospital && h.id === result.assignedHospital.id) {
-            return {
-              ...h,
-              [result.requiredBedField]: Math.max(0, h[result.requiredBedField] - 1),
-            };
-          }
-          return h;
-        })
-      : currentHospitals;
-
-    if (lockBed) {
-      hospitalsRef.current = nextHospitals;
-      setHospitals(nextHospitals);
-      safeSetStorage(STORAGE_KEYS.hospitals, nextHospitals);
+    if (outcome.status === 'unconfigured' || outcome.status === 'error') {
+      const localSuggestions = generateLocalAdvisory(clean).slice(0, 2);
+      if (localSuggestions.length > 0) {
+        setAdvisorySuggestions(localSuggestions);
+        setAdvisoryUpdatedAt(
+          new Date().toLocaleTimeString('en-IN', {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+          })
+        );
+        setAdvisorySource('local-fallback');
+      }
     }
-
-    setActiveTriage(result);
-    setBriefs((prevBriefs) => {
-      if (!lockBed && prevBriefs.length > 0) return prevBriefs;
-      return [result, ...prevBriefs.slice(0, 19)];
-    });
-
-    const nextSim: SimState = {
-      dispatchId: result.id,
-      progress: lockBed ? 0 : 0.12,
-      playing: Boolean(result.assignedHospital),
-    };
-    setSimState(nextSim);
-    safeSetStorage(SIM_STORAGE_KEY, nextSim);
-    setPipelineStatus('DISPATCHED');
   }, []);
+
+  useEffect(() => {
+    if (activeTab !== 'dispatch') return;
+
+    const intervalId = window.setInterval(() => {
+      const current = transcriptRef.current.trim();
+      if (current.length >= 4 && current !== lastAdvisoryTranscriptRef.current) {
+        void runSilentAdvisory(current);
+      }
+    }, 7000);
+
+    return () => {
+      window.clearInterval(intervalId);
+      advisoryAbortRef.current?.abort();
+    };
+  }, [activeTab, runSilentAdvisory]);
+
+  const commitTriageResult = useCallback(
+    (result: TriageResult, lockBed: boolean) => {
+      setTriageError(null);
+      setLivePreview(null);
+      setPipelineStep(4);
+
+      if (result.copilotQuestions.length > 0) {
+        setAdvisorySuggestions(result.copilotQuestions.slice(0, 2));
+        setAdvisoryUpdatedAt(result.timestamp);
+        setAdvisorySource(result.source === 'local-fallback' ? 'local-fallback' : 'gemini-live');
+        lastAdvisoryTranscriptRef.current = result.rawTranscript.trim();
+      }
+
+      if (result.severity === 'INVALID') {
+        activeTriageRef.current = result;
+        setActiveTriage(result);
+        const idleSim: SimState = {
+          dispatchId: result.id,
+          progress: 0,
+          playing: false,
+        };
+        setSimState(idleSim);
+        safeSetStorage(SIM_STORAGE_KEY, idleSim);
+        setPipelineStatus('READY');
+        syncAcrossPages({ activeTriage: result });
+        return;
+      }
+
+      const currentHospitals = hospitalsRef.current;
+      const nextHospitals = lockBed
+        ? currentHospitals.map((h) => {
+            if (result.assignedHospital && h.id === result.assignedHospital.id) {
+              return {
+                ...h,
+                [result.requiredBedField]: Math.max(0, h[result.requiredBedField] - 1),
+              };
+            }
+            return h;
+          })
+        : currentHospitals;
+
+      if (lockBed) {
+        hospitalsRef.current = nextHospitals;
+        setHospitals(nextHospitals);
+      }
+
+      activeTriageRef.current = result;
+      setActiveTriage(result);
+
+      const currentBriefs = briefsRef.current;
+      const nextBriefs =
+        !lockBed && currentBriefs.length > 0
+          ? currentBriefs
+          : [result, ...currentBriefs.slice(0, 19)];
+      briefsRef.current = nextBriefs;
+      setBriefs(nextBriefs);
+
+      const nextSim: SimState = {
+        dispatchId: result.id,
+        progress: lockBed ? 0 : 0.12,
+        playing: Boolean(result.assignedHospital),
+      };
+      setSimState(nextSim);
+      safeSetStorage(SIM_STORAGE_KEY, nextSim);
+      setPipelineStatus('DISPATCHED');
+
+      syncAcrossPages({
+        hospitals: nextHospitals,
+        briefs: nextBriefs,
+        activeTriage: result,
+      });
+    },
+    [syncAcrossPages]
+  );
 
   const executeLiveTriage = useCallback(
     async (inputTranscript: string, options?: { lockBed?: boolean }) => {
@@ -246,14 +512,6 @@ export default function App() {
     [commitTriageResult]
   );
 
-  // Fetch direct live AI assessment for initial call on mount
-  useEffect(() => {
-    void executeLiveTriage(DEMO_PRESETS[0].transcript, { lockBed: false });
-    return () => {
-      abortRef.current?.abort();
-    };
-  }, [executeLiveTriage]);
-
   const handleRunTriage = (inputTranscript: string) => {
     void executeLiveTriage(inputTranscript, { lockBed: true });
   };
@@ -280,7 +538,16 @@ export default function App() {
         if (nextSim) setSimState(nextSim);
       }
       if (e.key === STORAGE_KEYS.hospitals) {
-        setHospitals(safeGetStorage<Hospital[]>(STORAGE_KEYS.hospitals, cloneHospitals(INITIAL_HOSPITALS)));
+        const hydrated = cloneHospitals(
+          safeGetStorage<Hospital[]>(STORAGE_KEYS.hospitals, cloneHospitals(INITIAL_HOSPITALS))
+        );
+        hospitalsRef.current = hydrated;
+        setHospitals(hydrated);
+      }
+      if (e.key === STORAGE_KEYS.briefs) {
+        const nextBriefs = safeGetStorage<TriageResult[]>(STORAGE_KEYS.briefs, []);
+        briefsRef.current = nextBriefs;
+        setBriefs(nextBriefs);
       }
     };
     window.addEventListener('storage', handleStorage);
@@ -294,12 +561,20 @@ export default function App() {
       second: '2-digit',
     });
 
-    setActiveTriage((prev) => {
-      if (!prev || prev.id !== triageId) return prev;
-      return { ...prev, erPrepSentAt: sentAt };
-    });
+    const nextActive =
+      activeTriageRef.current && activeTriageRef.current.id === triageId
+        ? { ...activeTriageRef.current, erPrepSentAt: sentAt }
+        : activeTriageRef.current;
+    activeTriageRef.current = nextActive;
+    setActiveTriage(nextActive);
 
-    setBriefs((prev) => prev.map((b) => (b.id === triageId ? { ...b, erPrepSentAt: sentAt } : b)));
+    const nextBriefs = briefsRef.current.map((b) =>
+      b.id === triageId ? { ...b, erPrepSentAt: sentAt } : b
+    );
+    briefsRef.current = nextBriefs;
+    setBriefs(nextBriefs);
+
+    syncAcrossPages({ briefs: nextBriefs, activeTriage: nextActive });
   };
 
   const handleAdjustBed = (hospitalId: string, field: BedField, delta: number) => {
@@ -313,7 +588,7 @@ export default function App() {
     });
     hospitalsRef.current = next;
     setHospitals(next);
-    safeSetStorage(STORAGE_KEYS.hospitals, next);
+    syncAcrossPages({ hospitals: next });
     if (updatedHospital) {
       void postBedUpdateWebhook(updatedHospital, field, delta);
     }
@@ -332,7 +607,7 @@ export default function App() {
     });
     hospitalsRef.current = next;
     setHospitals(next);
-    safeSetStorage(STORAGE_KEYS.hospitals, next);
+    syncAcrossPages({ hospitals: next });
   };
 
   const handleAddHospitalTreatment = (
@@ -377,21 +652,33 @@ export default function App() {
 
     hospitalsRef.current = next;
     setHospitals(next);
-    safeSetStorage(STORAGE_KEYS.hospitals, next);
+    syncAcrossPages({ hospitals: next });
     return { ok: true };
   };
 
   const handleResetDemo = () => {
+    abortRef.current?.abort();
+    advisoryAbortRef.current?.abort();
     const freshHospitals = cloneHospitals(INITIAL_HOSPITALS);
     const defaultTranscript = DEMO_PRESETS[0].transcript;
 
     hospitalsRef.current = freshHospitals;
+    briefsRef.current = [];
+    activeTriageRef.current = null;
+    lastAdvisoryTranscriptRef.current = '';
+
     setHospitals(freshHospitals);
     setTranscript(defaultTranscript);
     setBriefs([]);
     setActiveTriage(null);
+    setLivePreview(null);
+    setTriageError(null);
+    setPipelineStatus('READY');
+    setPipelineStep(0);
+    setAdvisorySuggestions([]);
+    setAdvisoryUpdatedAt(null);
+    setAdvisorySource(null);
 
-    safeSetStorage(STORAGE_KEYS.hospitals, freshHospitals);
     try {
       window.localStorage.removeItem(STORAGE_KEYS.activeTriage);
       window.localStorage.removeItem(STORAGE_KEYS.briefs);
@@ -399,7 +686,11 @@ export default function App() {
       // ignore
     }
 
-    void executeLiveTriage(defaultTranscript, { lockBed: false });
+    syncAcrossPages({
+      hospitals: freshHospitals,
+      briefs: [],
+      activeTriage: null,
+    });
   };
 
   const handleToggleSimPlay = () => {
@@ -433,7 +724,7 @@ export default function App() {
     >
       <TopHeader
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={handleSelectTab}
         briefCount={briefs.length}
         onResetDemo={handleResetDemo}
         theme={theme}
@@ -454,6 +745,9 @@ export default function App() {
             pipelineStatus={pipelineStatus}
             livePreview={livePreview}
             triageError={triageError}
+            advisorySuggestions={advisorySuggestions}
+            advisoryUpdatedAt={advisoryUpdatedAt}
+            advisorySource={advisorySource}
             onRunTriage={handleRunTriage}
             onSendErPrepOverview={handleSendErPrepOverview}
           />

@@ -66,6 +66,9 @@ interface DispatchConsoleProps {
   pipelineStatus: 'READY' | 'RUNNING' | 'DISPATCHED';
   livePreview: StreamPartialPreview | null;
   triageError: string | null;
+  advisorySuggestions: string[];
+  advisoryUpdatedAt: string | null;
+  advisorySource: 'gemini-live' | 'local-fallback' | null;
   onRunTriage: (transcript: string) => void;
   onSendErPrepOverview: (triageId: string) => void;
 }
@@ -98,6 +101,9 @@ export function DispatchConsole({
   pipelineStatus,
   livePreview,
   triageError,
+  advisorySuggestions,
+  advisoryUpdatedAt,
+  advisorySource,
   onRunTriage,
   onSendErPrepOverview,
 }: DispatchConsoleProps) {
@@ -438,7 +444,15 @@ export function DispatchConsole({
   const displayedSummary =
     (isRunning && livePreview?.patientSummary) ||
     activeTriage?.patientSummary ||
-    (isRunning ? 'Streaming live clinical assessment from Gemini...' : 'Enter caller transcript to run live clinical dispatch.');
+    (isRunning
+      ? 'Generating live clinical assessment...'
+      : 'Click "Run Dispatch" to generate clinical assessment, unit tier, required specialty, and compatible hospital.');
+
+  const displayedAdvisoryBullets = (
+    advisorySuggestions.length > 0
+      ? advisorySuggestions
+      : activeTriage?.copilotQuestions ?? []
+  ).slice(0, 2);
 
   return (
     <section
@@ -544,7 +558,7 @@ export function DispatchConsole({
         {/* 3 Reference Scenarios */}
         <div className="flex flex-col gap-1 shrink-0">
           <span className="font-label text-[11px] leading-[14px] font-semibold text-on-surface-variant">
-            Reference Scenarios (Mumbai — Click to Run Live AI)
+            Reference Scenarios (Mumbai — Click to Load Transcript)
           </span>
           <div className="flex flex-col gap-1">
             {DEMO_PRESETS.map((preset) => {
@@ -562,7 +576,6 @@ export function DispatchConsole({
                   type="button"
                   onClick={() => {
                     onChangeTranscript(preset.transcript);
-                    onRunTriage(preset.transcript);
                   }}
                   className={`text-left px-2.5 py-1.5 rounded-sm bg-surface-container-low border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface flex items-center justify-between gap-2 cursor-pointer ${
                     isSelected
@@ -621,13 +634,13 @@ export function DispatchConsole({
         {/* Primary Dispatch Action */}
         <button
           type="button"
-          disabled={!transcript.trim()}
+          disabled={!transcript.trim() || isRunning}
           onClick={() => onRunTriage(transcript.trim())}
           className="w-full shrink-0 inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-sm bg-primary-container text-on-primary-container hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface cursor-pointer"
         >
           <Stethoscope className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
           <span className="font-label text-[13.5px] leading-[18px] font-semibold">
-            {isRunning ? 'Streaming Live Clinical Assessment...' : 'Run Live Clinical Assessment & Dispatch'}
+            {isRunning ? 'Dispatching...' : 'Run Dispatch'}
           </span>
         </button>
 
@@ -697,7 +710,13 @@ export function DispatchConsole({
               <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
             )}
             <span className="font-label text-[11px] leading-[15px] font-semibold">
-              {isInvalid ? 'NON-EMERGENCY' : displaySeverity === 'PENDING' ? 'STREAMING' : displaySeverity}
+              {isInvalid
+                ? 'NON-EMERGENCY'
+                : displaySeverity === 'PENDING'
+                ? isRunning
+                  ? 'STREAMING'
+                  : 'READY'
+                : displaySeverity}
             </span>
           </span>
         </header>
@@ -799,7 +818,7 @@ export function DispatchConsole({
           )}
         </div>
 
-        {/* Dispatcher Follow-Up & Clinical Advisory Prompts */}
+        {/* Dispatcher Follow-Up & Clinical Advisory Prompts (Strictly 2 bullets, silent 7s updates) */}
         <div className="flex-1 min-h-0 bg-secondary-container border border-outline-variant rounded-sm p-2.5 flex flex-col gap-1.5 overflow-hidden">
           <div className="flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-1.5">
@@ -809,12 +828,16 @@ export function DispatchConsole({
               </h3>
             </div>
             <span className="font-mono text-[11px] leading-[14px] text-on-surface-variant tabular-nums">
-              {activeTriage ? `${activeTriage.copilotQuestions.length} prompts` : 'Live'}
+              {displayedAdvisoryBullets.length > 0
+                ? `2 suggestions${advisoryUpdatedAt ? ` · ${advisoryUpdatedAt}` : ''}${
+                    advisorySource === 'gemini-live' ? ' · Live' : ''
+                  }`
+                : 'Auto-sync 7s'}
             </span>
           </div>
-          <ul className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1 list-disc pl-4 text-[12.5px] leading-[17.5px] text-on-secondary-container pr-1">
-            {activeTriage ? (
-              activeTriage.copilotQuestions.map((q) => {
+          <ul className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1.5 list-disc pl-4 text-[12.5px] leading-[17.5px] text-on-secondary-container pr-1">
+            {displayedAdvisoryBullets.length > 0 ? (
+              displayedAdvisoryBullets.map((q) => {
                 const colonIdx = q.indexOf(':');
                 const hasAdvisoryPrefix =
                   colonIdx > 0 &&
@@ -835,7 +858,7 @@ export function DispatchConsole({
               })
             ) : (
               <li className="text-on-surface-variant">
-                Generating live clinical assessment &amp; pre-hospital advisories...
+                Monitoring transcript — silently updates 2 bulleted suggestions every 7s.
               </li>
             )}
           </ul>
@@ -869,14 +892,19 @@ export function DispatchConsole({
                   ? `${activeTriage.assignedHospital.name} (${activeTriage.assignedHospital.area})`
                   : isRunning
                   ? 'Calculating Near-to-Far Matrix...'
-                  : 'No Compatible Bed Available'}
+                  : activeTriage
+                  ? 'No Compatible Bed Available'
+                  : 'Awaiting "Run Dispatch"'}
               </h2>
               <p
                 className={`font-mono text-[11.5px] leading-[15px] font-medium mt-0.5 tabular-nums truncate ${
-                  isInvalid ? 'text-on-surface-variant' : 'text-stable'
+                  isInvalid || !activeTriage ? 'text-on-surface-variant' : 'text-stable'
                 }`}
               >
-                {activeTriage?.bedNote ?? 'Ranking Mumbai hospitals by distance from caller origin...'}
+                {activeTriage?.bedNote ??
+                  (isRunning
+                    ? 'Ranking Mumbai hospitals by distance from caller origin...'
+                    : 'Click "Run Dispatch" to match nearest compatible hospital.')}
               </p>
             </div>
             <div className="text-right shrink-0">
@@ -912,11 +940,15 @@ export function DispatchConsole({
             <span className="font-label text-[11px] leading-[14px] font-semibold text-on-surface-variant">
               Required ER Preparation
             </span>
-            {!activeTriage || activeTriage.requiredPrep.length === 0 ? (
+            {!activeTriage ? (
               <span className="font-mono text-[11.5px] leading-[15px] text-on-surface-variant bg-surface-container-low border border-outline-variant rounded-sm px-2 py-1">
                 {isRunning
                   ? 'Evaluating ER preparation requirements...'
-                  : 'None — Non-emergency / invalid intake cleared without dispatch.'}
+                  : 'Awaiting "Run Dispatch"...'}
+              </span>
+            ) : activeTriage.requiredPrep.length === 0 ? (
+              <span className="font-mono text-[11.5px] leading-[15px] text-on-surface-variant bg-surface-container-low border border-outline-variant rounded-sm px-2 py-1">
+                None — Non-emergency / invalid intake cleared without dispatch.
               </span>
             ) : (
               <div className="flex flex-wrap gap-1">
@@ -1001,7 +1033,9 @@ export function DispatchConsole({
           <ul className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1.5 pr-0.5">
             {!activeTriage ? (
               <li className="bg-surface-container-low border border-outline-variant rounded-sm p-2 text-[12px] leading-[16px] text-on-surface-variant">
-                Evaluating nearest-to-farthest hospital compatibility matrix...
+                {isRunning
+                  ? 'Evaluating nearest-to-farthest hospital compatibility matrix...'
+                  : 'Awaiting "Run Dispatch" to evaluate near-to-far hospital matrix.'}
               </li>
             ) : isInvalid ? (
               <li className="bg-surface-container-low border border-outline-variant rounded-sm p-2 text-[12px] leading-[16px] text-on-surface-variant">

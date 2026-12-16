@@ -53,10 +53,30 @@ SCOPE & CLINICAL BREADTH:
 
 STYLE & TECHNICAL RIGOR:
 - Use precise clinical and emergency-medicine terminology (e.g., hemodynamic instability, diaphoresis, neurovascular intactness, 20WBCT coagulopathy, WHO Category III rabies prophylaxis, RIG infiltration, bulbar palsy, Parkland crystalloid resuscitation, C-spine immobilization, SpO2 hypoxemia, ATLS hemostasis, semi-Fowler positioning).
-- "copilotQuestions" MUST contain 4 to 5 concise, high-impact dispatcher items combining:
-  (a) targeted clinical clarification/assessment questions, AND
-  (b) explicit "ADVISORY:" and "CONTRAINDICATION ADVISORY:" instructions the dispatcher should relay immediately to stabilize the patient and prevent harmful bystander actions.
+- Do NOT act like a conversational assistant. Output only crisp clinical data and concise bullet items.
+- "copilotQuestions" MUST contain strictly 2 concise, high-impact bulleted items (never more than 2):
+  (1) one targeted clinical follow-up question for verification, AND
+  (2) one immediate "ADVISORY:" or "CONTRAINDICATION ADVISORY:" action for the caller.
 - Never invent hospital names or bed numbers; bed selection is performed separately from your clinical requirements.`;
+
+const ADVISORY_SYSTEM_INSTRUCTION = `You are a silent non-conversational Emergency Call Clinical Advisory engine.
+Do NOT act like a conversational assistant. Never output greetings, chat replies, or prose paragraphs.
+Analyze the entire caller transcript so far and return JSON containing strictly 2 concise bulleted suggestions for the dispatcher:
+1. One targeted clinical follow-up check/question to clarify patient status or location.
+2. One immediate pre-hospital "ADVISORY:" or "CONTRAINDICATION ADVISORY:" instruction based on symptoms.
+Keep each suggestion under 22 words. Always return strictly 2 items in "suggestions".`;
+
+const ADVISORY_RESPONSE_SCHEMA = {
+  type: 'object',
+  properties: {
+    suggestions: {
+      type: 'array',
+      items: { type: 'string' },
+      description: 'Strictly 2 concise bulleted dispatcher follow-up / clinical advisory items.',
+    },
+  },
+  required: ['suggestions'],
+};
 
 const TRIAGE_RESPONSE_SCHEMA = {
   type: 'object',
@@ -108,7 +128,7 @@ const TRIAGE_RESPONSE_SCHEMA = {
     copilotQuestions: {
       type: 'array',
       items: { type: 'string' },
-      description: '4 to 5 dispatcher follow-up clinical questions plus pre-hospital ADVISORY / CONTRAINDICATION ADVISORY instructions.',
+      description: 'Strictly 2 concise bulleted items: 1 follow-up verification question and 1 pre-hospital ADVISORY / CONTRAINDICATION ADVISORY.',
     },
     requiredPrep: {
       type: 'array',
@@ -245,10 +265,10 @@ function buildTriageResultFromParsed(
           : ['Non-medical / invalid intake', 'Zero EMS resource allocation'],
       copilotQuestions:
         Array.isArray(parsed.copilotQuestions) && parsed.copilotQuestions.length > 0
-          ? parsed.copilotQuestions.slice(0, 5)
+          ? parsed.copilotQuestions.slice(0, 2)
           : [
               'Verify emergency intent directly: "Is a patient experiencing acute pain, bleeding, altered consciousness, or dyspnea?"',
-              'Advise caller that emergency channels are reserved strictly for medical and trauma emergencies.',
+              'ADVISORY: Confirm exact Mumbai street landmark; keep emergency channel clear for medical emergencies.',
             ],
       requiredPrep: ['No ER Bed Allocated', 'Log Intake Screening Disposition'],
       assignedHospital: null,
@@ -285,8 +305,11 @@ function buildTriageResultFromParsed(
         : ['Clinical assessment indicated'],
     copilotQuestions:
       Array.isArray(parsed.copilotQuestions) && parsed.copilotQuestions.length > 0
-        ? parsed.copilotQuestions.slice(0, 5)
-        : ['Assess AVPU responsiveness, respiratory effort, and active bleeding.'],
+        ? parsed.copilotQuestions.slice(0, 2)
+        : [
+            'Assess AVPU responsiveness, respiratory effort, and active bleeding.',
+            'ADVISORY: Keep patient comfortable and airway clear until ambulance arrival.',
+          ],
     requiredPrep:
       Array.isArray(parsed.requiredPrep) && parsed.requiredPrep.length > 0
         ? parsed.requiredPrep.slice(0, 5)
@@ -585,6 +608,176 @@ async function startServer() {
       service: 'MedNexa Audio Transcription',
       acceptedMethod: 'POST',
       receivedMethod: req.method,
+    });
+  });
+
+  // Silent 7-second non-conversational advisory endpoint (strictly 2 bullet suggestions)
+  app.post('/api/advisory', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    try {
+      const textClient = getTextAi();
+      if (!textClient) {
+        return res.status(503).json({
+          error: 'Clinical LLM advisory service is not configured on the server.',
+        });
+      }
+
+      const { transcript } = (req.body ?? {}) as { transcript?: unknown };
+      if (typeof transcript !== 'string' || transcript.trim().length === 0) {
+        return res.status(400).json({ error: 'Non-empty transcript is required.' });
+      }
+
+      const interaction = await textClient.interactions.create({
+        model: 'gemini-4-hydrogen',
+        system_instruction: ADVISORY_SYSTEM_INSTRUCTION,
+        input: `Caller transcript:\n"""\n${transcript.trim()}\n"""\n\nOutput strictly 2 bullet suggestions JSON.`,
+        generation_config: { thinking_level: 'low' },
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: ADVISORY_RESPONSE_SCHEMA,
+        },
+        store: false,
+      });
+
+      const rawOutput = (interaction.output_text ?? '').trim();
+      if (!rawOutput) {
+        return res.status(502).json({ error: 'Empty advisory response from model.' });
+      }
+
+      const parsed = JSON.parse(rawOutput) as { suggestions?: unknown };
+      const suggestions = Array.isArray(parsed.suggestions)
+        ? parsed.suggestions
+            .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+            .map((s) => s.replace(/^[\s•*\-]+/, '').trim())
+            .slice(0, 2)
+        : [];
+
+      const nowStr = new Date().toLocaleTimeString('en-IN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      });
+
+      return res.json({
+        suggestions,
+        updatedAt: nowStr,
+        source: 'gemini-live',
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Advisory analysis failed.';
+      return res.status(500).json({ error: message });
+    }
+  });
+
+  app.get('/api/advisory', (_req, res) => {
+    const textClient = getTextAi();
+    res.json({
+      ok: true,
+      service: 'MedNexa Silent Advisory Engine',
+      method: 'POST',
+      configured: Boolean(textClient),
+    });
+  });
+
+  app.all('/api/advisory', (req, res) => {
+    res.setHeader('Allow', 'GET, POST, OPTIONS, HEAD');
+    if (req.method === 'HEAD') return res.status(200).end();
+    return res.status(200).json({
+      ok: true,
+      service: 'MedNexa Silent Advisory Engine',
+      acceptedMethod: 'POST',
+      receivedMethod: req.method,
+    });
+  });
+
+  // Cross-page live system state sync (Call Receiver <-> /erhospitalportal)
+  interface SharedSystemState {
+    version: number;
+    hospitals: Hospital[] | null;
+    briefs: TriageResult[];
+    activeTriage: TriageResult | null;
+    updatedAt: number;
+  }
+
+  const sharedSystemState: SharedSystemState = {
+    version: 0,
+    hospitals: null,
+    briefs: [],
+    activeTriage: null,
+    updatedAt: Date.now(),
+  };
+
+  const stateStreamClients = new Set<express.Response>();
+
+  const broadcastStateUpdate = () => {
+    const payload = `event: state\ndata: ${JSON.stringify(sharedSystemState)}\n\n`;
+    for (const client of stateStreamClients) {
+      if (!client.writableEnded) {
+        client.write(payload);
+      }
+    }
+  };
+
+  app.get('/api/state', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.json(sharedSystemState);
+  });
+
+  app.post('/api/state', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const body = (req.body ?? {}) as {
+      hospitals?: Hospital[];
+      briefs?: TriageResult[];
+      activeTriage?: TriageResult | null;
+    };
+
+    if (Array.isArray(body.hospitals)) {
+      sharedSystemState.hospitals = body.hospitals;
+    }
+    if (Array.isArray(body.briefs)) {
+      sharedSystemState.briefs = body.briefs.slice(0, 20);
+    }
+    if (body.activeTriage !== undefined) {
+      sharedSystemState.activeTriage = body.activeTriage;
+    }
+    sharedSystemState.version += 1;
+    sharedSystemState.updatedAt = Date.now();
+
+    broadcastStateUpdate();
+    return res.json(sharedSystemState);
+  });
+
+  app.all('/api/state', (req, res) => {
+    res.setHeader('Allow', 'GET, POST, OPTIONS, HEAD');
+    if (req.method === 'HEAD') return res.status(200).end();
+    return res.status(200).json(sharedSystemState);
+  });
+
+  app.get('/api/state/stream', (req, res) => {
+    res.status(200);
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders?.();
+
+    stateStreamClients.add(res);
+    if (sharedSystemState.version > 0) {
+      res.write(`event: state\ndata: ${JSON.stringify(sharedSystemState)}\n\n`);
+    } else {
+      res.write(`event: ready\ndata: ${JSON.stringify({ ok: true })}\n\n`);
+    }
+
+    const heartbeat = setInterval(() => {
+      if (!res.writableEnded) {
+        res.write(': keepalive\n\n');
+      }
+    }, 20000);
+
+    req.on('close', () => {
+      clearInterval(heartbeat);
+      stateStreamClients.delete(res);
     });
   });
 

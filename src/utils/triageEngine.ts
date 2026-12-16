@@ -78,9 +78,7 @@ export function runLocalTriage(transcript: string, hospitals: Hospital[]): Triag
       redFlags: ['No physiological red flags', 'Non-medical / invalid intake', 'Zero EMS resource allocation'],
       copilotQuestions: [
         'Verify emergency intent directly: "Is a patient currently experiencing acute pain, bleeding, altered consciousness, or respiratory distress?"',
-        'Assess airway, breathing, and circulation (ABC) status if caller clarifies an actual medical event.',
-        'Obtain exact Mumbai street landmark, crossroad, or building gate prior to re-evaluating dispatch eligibility.',
-        'Advise caller that emergency lines are reserved for life-threatening medical and trauma emergencies.',
+        'ADVISORY: Confirm exact Mumbai street landmark or building gate; keep line clear for verified medical emergencies.',
       ],
       requiredPrep: ['No ER Bed Allocated', 'Log Intake Screening Disposition'],
       assignedHospital: null,
@@ -509,7 +507,7 @@ export function runLocalTriage(transcript: string, hospitals: Hospital[]): Triag
     conditionCategory,
     patientSummary,
     redFlags,
-    copilotQuestions,
+    copilotQuestions: copilotQuestions.slice(0, 2),
     requiredPrep,
     assignedHospital: match.assignedHospital,
     bypassedHospitals: match.bypassedHospitals,
@@ -522,4 +520,11 @@ export function runLocalTriage(transcript: string, hospitals: Hospital[]): Triag
     etaByHospitalId: match.etaByHospitalId,
     source: 'local-fallback',
   };
+}
+
+export function generateLocalAdvisory(transcript: string): string[] {
+  const clean = (transcript || '').trim();
+  if (!clean) return [];
+  const assessed = runLocalTriage(clean, []);
+  return assessed.copilotQuestions.slice(0, 2);
 }

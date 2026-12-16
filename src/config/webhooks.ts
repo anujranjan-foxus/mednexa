@@ -43,7 +43,7 @@ function normalizeTriagePayload(
     conditionCategory: data.conditionCategory,
     patientSummary: data.patientSummary,
     redFlags: Array.isArray(data.redFlags) ? data.redFlags : [],
-    copilotQuestions: Array.isArray(data.copilotQuestions) ? data.copilotQuestions : [],
+    copilotQuestions: Array.isArray(data.copilotQuestions) ? data.copilotQuestions.slice(0, 2) : [],
     requiredPrep: Array.isArray(data.requiredPrep) ? data.requiredPrep : [],
     assignedHospital: data.assignedHospital ?? null,
     bypassedHospitals: Array.isArray(data.bypassedHospitals) ? data.bypassedHospitals : [],
@@ -263,3 +263,101 @@ export async function postBedUpdateWebhook(
     // non-blocking webhook sync
   }
 }
+
+export type LiveAdvisoryOutcome =
+  | { status: 'ok'; suggestions: string[]; updatedAt: string; source: 'gemini-live' }
+  | { status: 'unconfigured' }
+  | { status: 'aborted' }
+  | { status: 'error'; message: string };
+
+export async function fetchLiveAdvisory(
+  transcript: string,
+  signal?: AbortSignal
+): Promise<LiveAdvisoryOutcome> {
+  try {
+    const res = await fetch('/api/advisory', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      cache: 'no-store',
+      signal,
+      body: JSON.stringify({ transcript }),
+    });
+
+    if (res.status === 404 || res.status === 405 || res.status === 503) {
+      return { status: 'unconfigured' };
+    }
+
+    if (!res.ok) {
+      return { status: 'error', message: `Advisory request failed (HTTP ${res.status}).` };
+    }
+
+    const data = (await res.json()) as {
+      suggestions?: unknown;
+      updatedAt?: string;
+    };
+
+    const suggestions = Array.isArray(data.suggestions)
+      ? data.suggestions
+          .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+          .slice(0, 2)
+      : [];
+
+    if (suggestions.length === 0) {
+      return { status: 'unconfigured' };
+    }
+
+    return {
+      status: 'ok',
+      suggestions,
+      updatedAt:
+        data.updatedAt ||
+        new Date().toLocaleTimeString('en-IN', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        }),
+      source: 'gemini-live',
+    };
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      return { status: 'aborted' };
+    }
+    return { status: 'unconfigured' };
+  }
+}
+
+export interface SharedSystemPayload {
+  version: number;
+  hospitals: Hospital[] | null;
+  briefs: TriageResult[];
+  activeTriage: TriageResult | null;
+  updatedAt: number;
+}
+
+export async function fetchSharedState(): Promise<SharedSystemPayload | null> {
+  try {
+    const res = await fetch('/api/state', { cache: 'no-store' });
+    if (!res.ok) return null;
+    return (await res.json()) as SharedSystemPayload;
+  } catch {
+    return null;
+  }
+}
+
+export async function pushSharedState(payload: {
+  hospitals?: Hospital[];
+  briefs?: TriageResult[];
+  activeTriage?: TriageResult | null;
+}): Promise<void> {
+  try {
+    await fetch('/api/state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      cache: 'no-store',
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    // ignore transient sync failure
+  }
+}
+
