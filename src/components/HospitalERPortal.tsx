@@ -295,7 +295,7 @@ export function HospitalERPortal({
         </div>
 
         {/* Dedicated Bed Capacity Controls */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {BED_ROWS.map((row) => {
             const val = selectedHospital[row.field];
             const isZero = val === 0;
@@ -434,7 +434,7 @@ export function HospitalERPortal({
           </div>
 
           {/* Configured Treatments Checklist */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
             {filteredTreatments.map((t) => (
               <div
                 key={t.id}
@@ -610,7 +610,7 @@ export function HospitalERPortal({
               No incoming pre-arrival handovers currently routed to {selectedHospital.name}. Total active network handovers: {briefs.length}.
             </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {facilityBriefs.map((b) => (
                 <article
                   key={b.id}
@@ -650,32 +650,43 @@ export function HospitalERPortal({
                     simProgress={simProgress}
                     prefersReducedMotion={prefersReducedMotion}
                   />
-                  {b.conditionCategory && (
-                    <span className="self-start font-mono text-[11px] leading-[14px] font-semibold px-1.5 py-0.5 rounded-sm bg-surface-container-low text-on-surface border border-outline-variant">
-                      {b.conditionCategory}
-                    </span>
-                  )}
-                  <p className="font-body text-[13px] leading-[19px] text-on-surface">{b.patientSummary}</p>
-                  {b.requiredPrep.length > 0 && (
-                    <div className="flex flex-col gap-1 bg-surface-container-low border border-outline-variant rounded-sm p-2">
-                      <span className="font-label text-[11px] leading-[14px] font-semibold text-on-surface-variant">
-                        Required ER Preparation
-                      </span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {b.requiredPrep.map((prep) => (
-                          <span
-                            key={prep}
-                            className="font-mono text-[11px] leading-[14px] font-medium px-2 py-0.5 rounded-sm bg-surface-container text-on-surface border border-outline-variant"
-                          >
-                            {prep}
+                  {b.erPrepSentAt ? (
+                    <>
+                      {b.conditionCategory && (
+                        <span className="self-start font-mono text-[11px] leading-[14px] font-semibold px-1.5 py-0.5 rounded-sm bg-surface-container-low text-on-surface border border-outline-variant">
+                          {b.conditionCategory}
+                        </span>
+                      )}
+                      <p className="font-body text-[13px] leading-[19px] text-on-surface">{b.patientSummary}</p>
+                      {b.requiredPrep.length > 0 && (
+                        <div className="flex flex-col gap-1 bg-surface-container-low border border-outline-variant rounded-sm p-2">
+                          <span className="font-label text-[11px] leading-[14px] font-semibold text-on-surface-variant">
+                            Required ER Preparation
                           </span>
-                        ))}
-                      </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {b.requiredPrep.map((prep) => (
+                              <span
+                                key={prep}
+                                className="font-mono text-[11px] leading-[14px] font-medium px-2 py-0.5 rounded-sm bg-surface-container text-on-surface border border-outline-variant"
+                              >
+                                {prep}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      <p className="font-mono text-[11px] leading-[16px] text-on-surface-variant bg-surface-container-low border border-outline-variant rounded-sm p-2">
+                        &ldquo;{b.rawTranscript}&rdquo;
+                      </p>
+                    </>
+                  ) : (
+                    <div className="bg-surface-container-low border border-outline-variant rounded-sm p-2.5 flex items-center gap-2 text-[12px] leading-[17px] text-on-surface-variant">
+                      <Clock className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                      <span>
+                        Patient profile &amp; Required ER Preparation will be displayed once &ldquo;Send ER Prep Overview&rdquo; is clicked.
+                      </span>
                     </div>
                   )}
-                  <p className="font-mono text-[11px] leading-[16px] text-on-surface-variant bg-surface-container-low border border-outline-variant rounded-sm p-2">
-                    &ldquo;{b.rawTranscript}&rdquo;
-                  </p>
                 </article>
               ))}
             </div>
@@ -709,7 +720,7 @@ export function HospitalERPortal({
       </div>
 
       {/* Desktop High-Density Hospital Availability Table */}
-      <div className="hidden md:block bg-surface-container border border-outline-variant rounded-md overflow-x-auto">
+      <div className="hidden xl:block bg-surface-container border border-outline-variant rounded-md overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="border-b border-outline-variant bg-surface-container-low text-[11px] leading-[14px] font-label font-semibold text-on-surface-variant">
@@ -827,8 +838,8 @@ export function HospitalERPortal({
         </table>
       </div>
 
-      {/* Mobile Hospital Availability Cards */}
-      <div className="grid grid-cols-1 gap-3 md:hidden">
+      {/* Mobile & Tablet Hospital Availability Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:hidden gap-3">
         {hospitals.map((h) => {
           const totalBeds = h.ICU_Beds + h.Burn_Beds + h.General_Beds;
           const incomingCount = getBriefCountForHospital(h.id);
@@ -937,7 +948,7 @@ export function HospitalERPortal({
           </span>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {briefs.map((b) => {
             const assigned = b.assignedHospital;
             const eta = b.assignedEtaMins ?? assigned?.ETA_From_Powai;
@@ -994,32 +1005,43 @@ export function HospitalERPortal({
                   simProgress={simProgress}
                   prefersReducedMotion={prefersReducedMotion}
                 />
-                {b.conditionCategory && (
-                  <span className="self-start font-mono text-[11px] leading-[14px] font-semibold px-1.5 py-0.5 rounded-sm bg-surface-container-low text-on-surface border border-outline-variant">
-                    {b.conditionCategory}
-                  </span>
-                )}
-                <p className="font-body text-[13px] leading-[19px] text-on-surface">{b.patientSummary}</p>
-                {b.requiredPrep && b.requiredPrep.length > 0 && (
-                  <div className="flex flex-col gap-1 bg-surface-container-low border border-outline-variant rounded-sm p-2">
-                    <span className="font-label text-[11px] leading-[14px] font-semibold text-on-surface-variant">
-                      Required ER Preparation
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {b.requiredPrep.map((prep) => (
-                        <span
-                          key={prep}
-                          className="font-mono text-[11px] leading-[14px] font-medium px-2 py-0.5 rounded-sm bg-surface-container text-on-surface border border-outline-variant"
-                        >
-                          {prep}
+                {b.erPrepSentAt ? (
+                  <>
+                    {b.conditionCategory && (
+                      <span className="self-start font-mono text-[11px] leading-[14px] font-semibold px-1.5 py-0.5 rounded-sm bg-surface-container-low text-on-surface border border-outline-variant">
+                        {b.conditionCategory}
+                      </span>
+                    )}
+                    <p className="font-body text-[13px] leading-[19px] text-on-surface">{b.patientSummary}</p>
+                    {b.requiredPrep && b.requiredPrep.length > 0 && (
+                      <div className="flex flex-col gap-1 bg-surface-container-low border border-outline-variant rounded-sm p-2">
+                        <span className="font-label text-[11px] leading-[14px] font-semibold text-on-surface-variant">
+                          Required ER Preparation
                         </span>
-                      ))}
-                    </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {b.requiredPrep.map((prep) => (
+                            <span
+                              key={prep}
+                              className="font-mono text-[11px] leading-[14px] font-medium px-2 py-0.5 rounded-sm bg-surface-container text-on-surface border border-outline-variant"
+                            >
+                              {prep}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    <p className="font-mono text-[11px] leading-[16px] font-medium text-on-surface-variant bg-surface-container-low border border-outline-variant rounded-sm p-2">
+                      &ldquo;{b.rawTranscript}&rdquo;
+                    </p>
+                  </>
+                ) : (
+                  <div className="bg-surface-container-low border border-outline-variant rounded-sm p-2.5 flex items-center gap-2 text-[12px] leading-[17px] text-on-surface-variant">
+                    <Clock className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span>
+                      Patient profile &amp; Required ER Preparation will be displayed once &ldquo;Send ER Prep Overview&rdquo; is clicked.
+                    </span>
                   </div>
                 )}
-                <p className="font-mono text-[11px] leading-[16px] font-medium text-on-surface-variant bg-surface-container-low border border-outline-variant rounded-sm p-2">
-                  &ldquo;{b.rawTranscript}&rdquo;
-                </p>
               </article>
             );
           })}

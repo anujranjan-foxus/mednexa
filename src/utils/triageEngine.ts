@@ -1,5 +1,6 @@
 import type { BedField, Hospital, Severity, TriageResult } from '../types/triage';
 import { matchCompatibleHospital } from './hospitalMatcher';
+import { stripHumanNamesFromTranscript } from './privacySanitizer';
 
 function extractLocationHint(lower: string): string | null {
   if (/powai|hiranandani/.test(lower)) return 'Powai / Hiranandani Gardens';
@@ -57,7 +58,8 @@ function isInappropriateOrNonEmergency(raw: string): { invalid: boolean; reason:
   return { invalid: false, reason: '' };
 }
 
-export function runLocalTriage(transcript: string, hospitals: Hospital[]): TriageResult {
+export function runLocalTriage(rawInput: string, hospitals: Hospital[]): TriageResult {
+  const transcript = stripHumanNamesFromTranscript(rawInput);
   const nowStr = new Date().toLocaleTimeString('en-IN', {
     hour: '2-digit',
     minute: '2-digit',
@@ -523,7 +525,7 @@ export function runLocalTriage(transcript: string, hospitals: Hospital[]): Triag
 }
 
 export function generateLocalAdvisory(transcript: string): string[] {
-  const clean = (transcript || '').trim();
+  const clean = stripHumanNamesFromTranscript(transcript);
   if (!clean) return [];
   const assessed = runLocalTriage(clean, []);
   return assessed.copilotQuestions.slice(0, 2);

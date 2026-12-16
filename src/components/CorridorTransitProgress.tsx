@@ -120,7 +120,7 @@ export function CorridorTransitProgress({
               type="button"
               onClick={onTogglePlay}
               aria-label={simPlaying ? 'Pause ambulance simulation' : 'Play ambulance simulation'}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-container-low font-label text-[12px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-on-surface cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-sm bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-container-low font-label text-[12px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-on-surface cursor-pointer"
             >
               {simPlaying ? (
                 <Pause className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -136,7 +136,7 @@ export function CorridorTransitProgress({
               type="button"
               onClick={onReplay}
               aria-label="Replay ambulance transit"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-container-low font-label text-[12px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-on-surface cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-sm bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-container-low font-label text-[12px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-on-surface cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
               <span>Replay</span>
@@ -310,7 +310,7 @@ export function CorridorTransitProgress({
             </div>
           </div>
 
-          <div className="relative flex-1 min-h-[380px] bg-surface-container-low border border-outline-variant rounded-sm overflow-hidden flex items-center justify-center">
+          <div className="relative flex-1 min-h-[280px] md:min-h-[340px] lg:min-h-[380px] bg-surface-container-low border border-outline-variant rounded-sm overflow-hidden flex items-center justify-center">
             {hoveredRoad && (
               <div className="absolute top-2 left-2 z-10 bg-surface-container border border-outline-variant rounded-sm px-2 py-1 font-mono text-[11px] leading-[15px] text-on-surface pointer-events-none">
                 <span className="font-semibold block">{hoveredRoad.name}</span>

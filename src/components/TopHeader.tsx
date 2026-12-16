@@ -77,32 +77,32 @@ export function TopHeader({
 
   if (activeTab === 'er-portal') {
     return (
-      <header className="no-print md:sticky md:top-0 z-30 bg-surface-container-lowest border-b border-outline-variant px-4 py-2">
-        <div className="max-w-[1680px] mx-auto flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
+      <header className="no-print md:sticky md:top-0 z-30 bg-surface-container-lowest border-b border-outline-variant px-3 md:px-4 py-2">
+        <div className="max-w-[1680px] mx-auto flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => onSelectTab('dispatch')}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-on-surface whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded-sm bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-on-surface whitespace-nowrap cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
               <span className="font-label text-[12px] leading-[16px] font-semibold">Dispatch Console</span>
             </button>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-8 h-8 rounded-sm bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
                 <Building2 className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
               </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-headline text-[18px] leading-[22px] font-bold text-on-surface tracking-tight whitespace-nowrap">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-headline text-[16px] md:text-[18px] leading-[22px] font-bold text-on-surface tracking-tight whitespace-nowrap">
                     MedNexa · Hospital &amp; ER Portal
                   </span>
                   <span className="font-mono text-[11px] leading-[14px] font-semibold px-1.5 py-0.5 rounded-sm bg-surface-container-low border border-outline-variant text-on-surface-variant">
                     /erhospitalportal
                   </span>
                 </div>
-                <p className="font-body text-[11px] leading-[15px] text-on-surface-variant">
+                <p className="hidden lg:block font-body text-[11px] leading-[15px] text-on-surface-variant">
                   Real-time synchronized bed management, treatment capabilities &amp; incoming pre-arrival handovers
                 </p>
               </div>
@@ -112,11 +112,11 @@ export function TopHeader({
           <div className="flex flex-wrap items-center gap-2">
             <span
               role="status"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border border-stable bg-stable-container text-on-stable-container whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded-sm border border-stable bg-stable-container text-on-stable-container whitespace-nowrap"
             >
               <Radio className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
               <span className="font-mono text-[11px] leading-[14px] font-semibold tabular-nums">
-                Live Sync Active · {briefCount} {briefCount === 1 ? 'Brief' : 'Briefs'}
+                Live Sync · {briefCount} {briefCount === 1 ? 'Brief' : 'Briefs'}
               </span>
             </span>
 
@@ -125,7 +125,7 @@ export function TopHeader({
               onClick={onToggleTheme}
               aria-pressed={theme === 'dark'}
               aria-label={theme === 'dark' ? 'Switch to Light mode' : 'Switch to Dark mode'}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded-sm bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface whitespace-nowrap shrink-0 cursor-pointer"
             >
               {theme === 'dark' ? (
                 <Sun className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -140,7 +140,7 @@ export function TopHeader({
             <button
               type="button"
               onClick={onResetDemo}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded-sm bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
               <span className="font-label text-[12px] leading-[16px] font-semibold">Reset Demo</span>
@@ -152,10 +152,10 @@ export function TopHeader({
   }
 
   return (
-    <header className="no-print md:sticky md:top-0 z-30 bg-surface-container-lowest border-b border-outline-variant px-4 py-2">
+    <header className="no-print md:sticky md:top-0 z-30 bg-surface-container-lowest border-b border-outline-variant px-3 md:px-4 py-2">
       {/* Desktop & Tablet Header */}
-      <div className="hidden md:flex max-w-[1440px] mx-auto flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
+      <div className="hidden md:flex max-w-[1680px] mx-auto flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-sm bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
               <Activity className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
@@ -166,7 +166,7 @@ export function TopHeader({
                   MedNexa
                 </span>
               </div>
-              <p className="font-body text-[11px] leading-[15px] text-on-surface-variant">
+              <p className="hidden xl:block font-body text-[11px] leading-[15px] text-on-surface-variant">
                 Emergency Clinical Dispatch &amp; Hospital Compatibility Console
               </p>
             </div>
@@ -182,7 +182,7 @@ export function TopHeader({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 lg:gap-2">
           <nav aria-label="Console sections">
             <div
               role="tablist"
@@ -202,7 +202,7 @@ export function TopHeader({
                     tabIndex={selected ? 0 : -1}
                     onClick={() => onSelectTab(tab.id)}
                     onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-[12px] leading-[16px] font-semibold font-label whitespace-nowrap shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 min-h-[34px] rounded-sm text-[12px] leading-[16px] font-semibold font-label whitespace-nowrap shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface cursor-pointer ${
                       selected
                         ? 'bg-primary-container text-on-primary-container'
                         : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container'
@@ -238,7 +238,7 @@ export function TopHeader({
             target="_blank"
             rel="noopener noreferrer"
             title="Open Hospital & ER Portal in a separate browser tab (/erhospitalportal)"
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-sm bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] rounded-sm bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface whitespace-nowrap shrink-0"
           >
             <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
             <span className="font-mono text-[11px] leading-[16px] font-semibold">/erhospitalportal</span>
@@ -249,7 +249,7 @@ export function TopHeader({
             onClick={onToggleTheme}
             aria-pressed={theme === 'dark'}
             aria-label={theme === 'dark' ? 'Switch to Light mode' : 'Switch to Dark mode'}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded-sm bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface whitespace-nowrap shrink-0 cursor-pointer"
           >
             {theme === 'dark' ? (
               <Sun className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -264,7 +264,7 @@ export function TopHeader({
           <button
             type="button"
             onClick={onResetDemo}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded-sm bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface whitespace-nowrap shrink-0 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
             <span className="font-label text-[12px] leading-[16px] font-semibold">Reset Demo</span>

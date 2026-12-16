@@ -19,6 +19,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { StreamPartialPreview } from '../config/webhooks';
 import { DEMO_PRESETS } from '../data/pranaData';
 import type { TriageResult } from '../types/triage';
+import { stripHumanNamesFromTranscript } from '../utils/privacySanitizer';
 
 interface SpeechRecognitionAlternative {
   transcript: string;
@@ -172,9 +173,9 @@ export function DispatchConsole({
   }, []);
 
   const appendToTranscript = (addition: string) => {
-    const clean = addition.trim();
+    const clean = stripHumanNamesFromTranscript(addition);
     if (!clean) return;
-    const prev = transcriptRef.current.trim();
+    const prev = stripHumanNamesFromTranscript(transcriptRef.current);
     const updated = prev ? `${prev} ${clean}` : clean;
     transcriptRef.current = updated;
     onChangeTranscript(updated);
@@ -266,7 +267,7 @@ export function DispatchConsole({
             interimChunk += piece;
           }
         }
-        setInterimText(interimChunk.trim());
+        setInterimText(stripHumanNamesFromTranscript(interimChunk));
         if (finalChunk.trim()) {
           receivedSpeechTextRef.current = true;
           appendToTranscript(finalChunk);
@@ -460,13 +461,13 @@ export function DispatchConsole({
       id="panel-dispatch"
       aria-labelledby="tab-dispatch"
       tabIndex={0}
-      className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch lg:h-full lg:min-h-0"
+      className="flex-1 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-2.5 items-stretch xl:h-full xl:min-h-0"
     >
       {/* LEFT COLUMN: EMERGENCY CALL INTAKE */}
       <section
         id="col-intake"
         aria-labelledby="heading-intake"
-        className="no-print lg:col-span-4 bg-surface-container border border-outline-variant rounded-md p-3 flex flex-col gap-2 lg:min-h-0 lg:overflow-hidden"
+        className="no-print md:col-span-1 xl:col-span-4 bg-surface-container border border-outline-variant rounded-md p-3 flex flex-col gap-2 xl:min-h-0 xl:overflow-hidden"
       >
         <header className="flex items-center justify-between gap-2 border-b border-outline-variant pb-2 shrink-0">
           <div className="flex items-center gap-2">
@@ -481,7 +482,7 @@ export function DispatchConsole({
             aria-pressed={isListening}
             disabled={isTranscribing}
             onClick={handleMicToggle}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 min-h-[30px] rounded-sm border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface whitespace-nowrap cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 min-h-[36px] xl:min-h-[30px] rounded-sm border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface whitespace-nowrap cursor-pointer ${
               isListening
                 ? 'bg-critical-container text-on-critical-container border-critical'
                 : 'bg-surface-container-low text-on-surface border-outline-variant hover:bg-surface-container-highest'
@@ -577,7 +578,7 @@ export function DispatchConsole({
                   onClick={() => {
                     onChangeTranscript(preset.transcript);
                   }}
-                  className={`text-left px-2.5 py-1.5 rounded-sm bg-surface-container-low border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface flex items-center justify-between gap-2 cursor-pointer ${
+                  className={`text-left px-2.5 py-1.5 min-h-[38px] xl:min-h-0 rounded-sm bg-surface-container-low border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface flex items-center justify-between gap-2 cursor-pointer ${
                     isSelected
                       ? 'border-on-surface bg-surface-container-highest'
                       : 'border-outline-variant hover:border-outline'
@@ -619,15 +620,32 @@ export function DispatchConsole({
           <textarea
             id="transcript-input"
             value={transcript}
-            onChange={(e) => onChangeTranscript(e.target.value)}
+            onChange={(e) => {
+              const nextRaw = e.target.value;
+              const isBulkOrPaste = Math.abs(nextRaw.length - transcript.length) > 1;
+              const sanitized = stripHumanNamesFromTranscript(nextRaw, {
+                onlyCompletedWords: !isBulkOrPaste,
+              });
+              onChangeTranscript(sanitized);
+            }}
+            onBlur={() => {
+              const sanitized = stripHumanNamesFromTranscript(transcript);
+              if (sanitized !== transcript) {
+                onChangeTranscript(sanitized);
+              }
+            }}
             onKeyDown={(e) => {
               if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && transcript.trim()) {
                 e.preventDefault();
-                onRunTriage(transcript.trim());
+                const sanitized = stripHumanNamesFromTranscript(transcript);
+                if (sanitized !== transcript) {
+                  onChangeTranscript(sanitized);
+                }
+                if (sanitized) onRunTriage(sanitized);
               }
             }}
             placeholder="Record via Live Mic, select a scenario, or enter caller transcript (Ctrl+Enter to dispatch)."
-            className="flex-1 w-full min-h-[70px] rounded-sm bg-surface-container-lowest border border-outline-variant text-on-surface font-body text-[13.5px] leading-[19px] p-2.5 focus:border-on-surface focus:outline-none resize-none"
+            className="flex-1 w-full min-h-[110px] xl:min-h-[70px] rounded-sm bg-surface-container-lowest border border-outline-variant text-on-surface font-body text-[13.5px] leading-[19px] p-2.5 focus:border-on-surface focus:outline-none resize-none"
           />
         </div>
 
@@ -635,8 +653,14 @@ export function DispatchConsole({
         <button
           type="button"
           disabled={!transcript.trim() || isRunning}
-          onClick={() => onRunTriage(transcript.trim())}
-          className="w-full shrink-0 inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-sm bg-primary-container text-on-primary-container hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface cursor-pointer"
+          onClick={() => {
+            const sanitized = stripHumanNamesFromTranscript(transcript);
+            if (sanitized !== transcript) {
+              onChangeTranscript(sanitized);
+            }
+            if (sanitized) onRunTriage(sanitized);
+          }}
+          className="w-full shrink-0 min-h-[42px] xl:min-h-0 inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-sm bg-primary-container text-on-primary-container hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface cursor-pointer"
         >
           <Stethoscope className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
           <span className="font-label text-[13.5px] leading-[18px] font-semibold">
@@ -687,7 +711,7 @@ export function DispatchConsole({
       <section
         id="col-clinical"
         aria-labelledby="heading-clinical"
-        className="no-print lg:col-span-4 bg-surface-container border border-outline-variant rounded-md p-3 flex flex-col gap-2 lg:min-h-0 lg:overflow-hidden"
+        className="no-print md:col-span-1 xl:col-span-4 bg-surface-container border border-outline-variant rounded-md p-3 flex flex-col gap-2 xl:min-h-0 xl:overflow-hidden"
       >
         <header className="flex items-center justify-between gap-2 border-b border-outline-variant pb-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
@@ -731,7 +755,11 @@ export function DispatchConsole({
             </span>
             <button
               type="button"
-              onClick={() => onRunTriage(transcript.trim())}
+              onClick={() => {
+                const sanitized = stripHumanNamesFromTranscript(transcript);
+                if (sanitized !== transcript) onChangeTranscript(sanitized);
+                if (sanitized) onRunTriage(sanitized);
+              }}
               className="inline-flex items-center gap-1 px-2 py-1 rounded-sm bg-surface-container text-on-surface border border-critical font-label text-[11px] font-semibold shrink-0 cursor-pointer"
             >
               <RefreshCw className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
@@ -869,7 +897,7 @@ export function DispatchConsole({
       <section
         id="col-routing"
         aria-label="Hospital compatibility routing and ER prep overview"
-        className="lg:col-span-4 flex flex-col gap-2.5 lg:min-h-0 lg:overflow-hidden"
+        className="md:col-span-2 xl:col-span-4 grid grid-cols-1 md:grid-cols-2 xl:flex xl:flex-col gap-2.5 xl:min-h-0 xl:overflow-hidden"
       >
         <article
           id="print-handover-card"
@@ -992,7 +1020,7 @@ export function DispatchConsole({
               type="button"
               disabled={!canSendErPrep}
               onClick={() => activeTriage && onSendErPrepOverview(activeTriage.id)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[38px] xl:min-h-0 rounded-sm border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface whitespace-nowrap ${
                 !canSendErPrep
                   ? 'bg-surface-container text-on-surface-variant border-outline-variant opacity-50 cursor-not-allowed'
                   : activeTriage?.erPrepSentAt
@@ -1016,7 +1044,7 @@ export function DispatchConsole({
         <section
           id="bypass-section"
           aria-labelledby="heading-bypass"
-          className="no-print bg-surface-container border border-outline-variant rounded-md p-3 flex flex-col gap-1.5 flex-1 min-h-0 overflow-hidden"
+          className="no-print bg-surface-container border border-outline-variant rounded-md p-3 flex flex-col gap-1.5 xl:flex-1 xl:min-h-0 xl:overflow-hidden"
         >
           <header className="flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-1.5">

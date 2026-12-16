@@ -15,6 +15,7 @@ import {
 import { cloneHospitals, DEMO_PRESETS, INITIAL_HOSPITALS, STORAGE_KEYS } from './data/pranaData';
 import { getDefaultTreatmentsForHospital } from './data/treatmentPresets';
 import type { BedField, ConsoleTab, Hospital, HospitalTreatment, TriageResult } from './types/triage';
+import { stripHumanNamesFromTranscript } from './utils/privacySanitizer';
 import { generateLocalAdvisory, runLocalTriage } from './utils/triageEngine';
 
 const THEME_STORAGE_KEY = 'mednexa_theme_v1';
@@ -334,7 +335,7 @@ export default function App() {
 
   // Silent 7-second whole-transcript analyzer -> updates strictly 2 bullet suggestions
   const runSilentAdvisory = useCallback(async (textToAnalyze: string) => {
-    const clean = textToAnalyze.trim();
+    const clean = stripHumanNamesFromTranscript(textToAnalyze);
     if (clean.length < 4) return;
 
     advisoryAbortRef.current?.abort();
@@ -461,7 +462,7 @@ export default function App() {
 
   const executeLiveTriage = useCallback(
     async (inputTranscript: string, options?: { lockBed?: boolean }) => {
-      const clean = inputTranscript.trim();
+      const clean = stripHumanNamesFromTranscript(inputTranscript);
       if (!clean) return;
 
       const lockBed = options?.lockBed ?? true;
@@ -719,7 +720,7 @@ export default function App() {
   return (
     <div
       className={`min-h-screen flex flex-col bg-surface text-on-surface font-body ${
-        activeTab === 'dispatch' ? 'lg:h-screen lg:overflow-hidden' : ''
+        activeTab === 'dispatch' ? 'xl:h-screen xl:overflow-hidden' : ''
       }`}
     >
       <TopHeader
@@ -732,8 +733,8 @@ export default function App() {
       />
 
       <main
-        className={`flex-1 w-full max-w-[1680px] mx-auto p-2 flex flex-col ${
-          activeTab === 'dispatch' ? 'lg:min-h-0 lg:overflow-hidden' : 'md:p-3'
+        className={`flex-1 w-full max-w-[1680px] mx-auto p-2 md:p-3 xl:p-2 flex flex-col ${
+          activeTab === 'dispatch' ? 'xl:min-h-0 xl:overflow-hidden' : 'xl:p-3'
         }`}
       >
         {activeTab === 'dispatch' && (

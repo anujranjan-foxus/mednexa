@@ -6,6 +6,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import type { BedField, Hospital, Severity, TriageResult } from './src/types/triage.ts';
 import { matchCompatibleHospital } from './src/utils/hospitalMatcher.ts';
+import { stripHumanNamesFromTranscript } from './src/utils/privacySanitizer.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -54,6 +55,7 @@ SCOPE & CLINICAL BREADTH:
 STYLE & TECHNICAL RIGOR:
 - Use precise clinical and emergency-medicine terminology (e.g., hemodynamic instability, diaphoresis, neurovascular intactness, 20WBCT coagulopathy, WHO Category III rabies prophylaxis, RIG infiltration, bulbar palsy, Parkland crystalloid resuscitation, C-spine immobilization, SpO2 hypoxemia, ATLS hemostasis, semi-Fowler positioning).
 - Do NOT act like a conversational assistant. Output only crisp clinical data and concise bullet items.
+- PRIVACY: Intentionally ignore any human personal names in caller input (e.g., Rajesh, Mahesh, Riya, Eric, John); never include or repeat any human names in patientSummary or other fields.
 - "copilotQuestions" MUST contain strictly 2 concise, high-impact bulleted items (never more than 2):
   (1) one targeted clinical follow-up question for verification, AND
   (2) one immediate "ADVISORY:" or "CONTRAINDICATION ADVISORY:" action for the caller.
@@ -61,6 +63,7 @@ STYLE & TECHNICAL RIGOR:
 
 const ADVISORY_SYSTEM_INSTRUCTION = `You are a silent non-conversational Emergency Call Clinical Advisory engine.
 Do NOT act like a conversational assistant. Never output greetings, chat replies, or prose paragraphs.
+PRIVACY: Intentionally ignore any human personal names in the transcript (e.g., Rajesh, Mahesh, Riya, Eric, John); never output personal names.
 Analyze the entire caller transcript so far and return JSON containing strictly 2 concise bulleted suggestions for the dispatcher:
 1. One targeted clinical follow-up check/question to clarify patient status or location.
 2. One immediate pre-hospital "ADVISORY:" or "CONTRAINDICATION ADVISORY:" instruction based on symptoms.
@@ -275,7 +278,7 @@ function buildTriageResultFromParsed(
       bypassedHospitals: [],
       bedLocked: false,
       bedNote: 'No ambulance dispatched or hospital bed allocated',
-      rawTranscript: transcript.trim(),
+      rawTranscript: stripHumanNamesFromTranscript(transcript),
       timestamp: nowStr,
       source: 'gemini-live',
     };
@@ -318,7 +321,7 @@ function buildTriageResultFromParsed(
     bypassedHospitals: match.bypassedHospitals,
     bedLocked: match.bedLocked,
     bedNote: match.bedNote,
-    rawTranscript: transcript.trim(),
+    rawTranscript: stripHumanNamesFromTranscript(transcript),
     timestamp: nowStr,
     incidentOrigin: match.incidentOrigin,
     assignedEtaMins: match.assignedEtaMins,
@@ -371,6 +374,7 @@ async function startServer() {
       return res.status(400).json({ error: 'Non-empty caller transcript is required.' });
     }
 
+    const sanitizedTranscript = stripHumanNamesFromTranscript(transcript) || transcript.trim();
     const hospitalList = Array.isArray(hospitals) ? hospitals : [];
     let clientClosed = false;
     req.on('close', () => {
@@ -394,7 +398,7 @@ async function startServer() {
       const stream = await textClient.interactions.create({
         model: 'gemini-4-hydrogen',
         system_instruction: TRIAGE_SYSTEM_INSTRUCTION,
-        input: `Caller transcript:\n"""\n${transcript.trim()}\n"""\n\nReturn the structured clinical triage JSON.`,
+        input: `Caller transcript:\n"""\n${sanitizedTranscript}\n"""\n\nReturn the structured clinical triage JSON.`,
         generation_config: { thinking_level: 'low' },
         response_format: {
           type: 'text',
@@ -442,7 +446,7 @@ async function startServer() {
 
       sendEvent('stage', { step: 4 });
       const parsed = JSON.parse(finalJsonText) as ParsedLlmTriage;
-      const result = buildTriageResultFromParsed(parsed, transcript, hospitalList);
+      const result = buildTriageResultFromParsed(parsed, sanitizedTranscript, hospitalList);
       sendEvent('result', result);
       res.end();
     } catch (err) {
@@ -494,12 +498,13 @@ async function startServer() {
         return res.status(400).json({ error: 'Non-empty caller transcript is required.' });
       }
 
+      const sanitizedTranscript = stripHumanNamesFromTranscript(transcript) || transcript.trim();
       const hospitalList = Array.isArray(hospitals) ? hospitals : [];
 
       const interaction = await textClient.interactions.create({
         model: 'gemini-4-hydrogen',
         system_instruction: TRIAGE_SYSTEM_INSTRUCTION,
-        input: `Caller transcript:\n"""\n${transcript.trim()}\n"""\n\nReturn the structured clinical triage JSON.`,
+        input: `Caller transcript:\n"""\n${sanitizedTranscript}\n"""\n\nReturn the structured clinical triage JSON.`,
         generation_config: { thinking_level: 'low' },
         response_format: {
           type: 'text',
@@ -515,7 +520,7 @@ async function startServer() {
       }
 
       const parsed = JSON.parse(rawOutput) as ParsedLlmTriage;
-      const result = buildTriageResultFromParsed(parsed, transcript, hospitalList);
+      const result = buildTriageResultFromParsed(parsed, sanitizedTranscript, hospitalList);
       return res.json(result);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Clinical triage failed.';
@@ -575,13 +580,13 @@ async function startServer() {
           },
           {
             type: 'text',
-            text: `Transcribe this ${hint} verbatim as plain text without commentary or speaker labels.`,
+            text: `Transcribe this ${hint} as plain text without commentary or speaker labels. PRIVACY RULE: Intentionally ignore and omit ALL human personal names (e.g., Rajesh, Mahesh, Riya, Eric, John, etc.)—never add any person's name to the transcript. Keep all medical symptoms, ages, relationships (such as father, papa, mother, friend, worker), and Mumbai locations/landmarks.`,
           },
         ],
         store: false,
       });
 
-      const transcript = (interaction.output_text ?? '').trim();
+      const transcript = stripHumanNamesFromTranscript(interaction.output_text ?? '');
       return res.json({ transcript });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Transcription failed.';
@@ -627,10 +632,11 @@ async function startServer() {
         return res.status(400).json({ error: 'Non-empty transcript is required.' });
       }
 
+      const sanitizedTranscript = stripHumanNamesFromTranscript(transcript) || transcript.trim();
       const interaction = await textClient.interactions.create({
         model: 'gemini-4-hydrogen',
         system_instruction: ADVISORY_SYSTEM_INSTRUCTION,
-        input: `Caller transcript:\n"""\n${transcript.trim()}\n"""\n\nOutput strictly 2 bullet suggestions JSON.`,
+        input: `Caller transcript:\n"""\n${sanitizedTranscript}\n"""\n\nOutput strictly 2 bullet suggestions JSON.`,
         generation_config: { thinking_level: 'low' },
         response_format: {
           type: 'text',
