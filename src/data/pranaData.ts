@@ -1,5 +1,5 @@
 import type { DemoPreset, Hospital } from '../types/triage';
-
+import { getDefaultTreatmentsForHospital } from './treatmentPresets';
 export const STORAGE_KEYS = {
   hospitals: 'mednexa_hospitals_v1',
   briefs: 'mednexa_briefs_v1',
@@ -103,5 +103,10 @@ export const DEMO_PRESETS: DemoPreset[] = [
 ];
 
 export function cloneHospitals(list: Hospital[]): Hospital[] {
-  return list.map((h) => ({ ...h }));
+  return list.map((h) => ({
+    ...h,
+    treatments: h.treatments
+      ? h.treatments.map((t) => ({ ...t }))
+      : getDefaultTreatmentsForHospital(h),
+  }));
 }

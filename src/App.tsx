@@ -9,7 +9,8 @@ import {
   type StreamPartialPreview,
 } from './config/webhooks';
 import { cloneHospitals, DEMO_PRESETS, INITIAL_HOSPITALS, STORAGE_KEYS } from './data/pranaData';
-import type { BedField, ConsoleTab, Hospital, TriageResult } from './types/triage';
+import { getDefaultTreatmentsForHospital } from './data/treatmentPresets';
+import type { BedField, ConsoleTab, Hospital, HospitalTreatment, TriageResult } from './types/triage';
 import { runLocalTriage } from './utils/triageEngine';
 
 const THEME_STORAGE_KEY = 'mednexa_theme_v1';
@@ -58,7 +59,9 @@ export default function App() {
   const [transcript, setTranscript] = useState<string>(DEMO_PRESETS[0].transcript);
 
   const [hospitals, setHospitals] = useState<Hospital[]>(() =>
-    safeGetStorage<Hospital[]>(STORAGE_KEYS.hospitals, cloneHospitals(INITIAL_HOSPITALS))
+    cloneHospitals(
+      safeGetStorage<Hospital[]>(STORAGE_KEYS.hospitals, cloneHospitals(INITIAL_HOSPITALS))
+    )
   );
 
   // Never load stale cached triage results — always fetch live AI answers on launch
@@ -316,6 +319,68 @@ export default function App() {
     }
   };
 
+  const handleToggleHospitalTreatment = (hospitalId: string, treatmentId: string) => {
+    const next = hospitalsRef.current.map((h) => {
+      if (h.id !== hospitalId) return h;
+      const baseTreatments = h.treatments ?? getDefaultTreatmentsForHospital(h);
+      return {
+        ...h,
+        treatments: baseTreatments.map((t) =>
+          t.id === treatmentId ? { ...t, isProvided: !t.isProvided } : t
+        ),
+      };
+    });
+    hospitalsRef.current = next;
+    setHospitals(next);
+    safeSetStorage(STORAGE_KEYS.hospitals, next);
+  };
+
+  const handleAddHospitalTreatment = (
+    hospitalId: string,
+    treatment: Omit<HospitalTreatment, 'id'>
+  ): { ok: boolean; error?: string } => {
+    const normalizedNew = treatment.name.trim().replace(/\s+/g, ' ').toLowerCase();
+    if (!normalizedNew) {
+      return { ok: false, error: 'Please enter a treatment name.' };
+    }
+
+    const targetHospital = hospitalsRef.current.find((h) => h.id === hospitalId);
+    if (!targetHospital) {
+      return { ok: false, error: 'Hospital not found.' };
+    }
+
+    const existingList = targetHospital.treatments ?? getDefaultTreatmentsForHospital(targetHospital);
+    const alreadyPresent = existingList.some(
+      (t) => t.name.trim().replace(/\s+/g, ' ').toLowerCase() === normalizedNew
+    );
+
+    if (alreadyPresent) {
+      return { ok: false, error: 'treatment already present' };
+    }
+
+    const created: HospitalTreatment = {
+      id: `${hospitalId}-treat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: treatment.name.trim().replace(/\s+/g, ' '),
+      category: treatment.category.trim() || 'Custom',
+      isProvided: treatment.isProvided,
+      isCustom: treatment.isCustom,
+    };
+
+    const next = hospitalsRef.current.map((h) => {
+      if (h.id !== hospitalId) return h;
+      const currentTreatments = h.treatments ?? getDefaultTreatmentsForHospital(h);
+      return {
+        ...h,
+        treatments: [created, ...currentTreatments],
+      };
+    });
+
+    hospitalsRef.current = next;
+    setHospitals(next);
+    safeSetStorage(STORAGE_KEYS.hospitals, next);
+    return { ok: true };
+  };
+
   const handleResetDemo = () => {
     const freshHospitals = cloneHospitals(INITIAL_HOSPITALS);
     const defaultTranscript = DEMO_PRESETS[0].transcript;
@@ -414,6 +479,8 @@ export default function App() {
             simProgress={simState.progress}
             prefersReducedMotion={prefersReducedMotion}
             onAdjustBed={handleAdjustBed}
+            onToggleTreatment={handleToggleHospitalTreatment}
+            onAddTreatment={handleAddHospitalTreatment}
           />
         )}
       </main>

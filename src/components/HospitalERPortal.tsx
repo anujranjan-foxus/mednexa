@@ -1,7 +1,23 @@
-import { ArrowLeft, Building2, CheckCircle2, ChevronRight, Clock, Minus, Plus } from 'lucide-react';
-import { useState } from 'react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  Building2,
+  Check,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  Minus,
+  Plus,
+  Stethoscope,
+  X,
+} from 'lucide-react';
+import { useState, type FormEvent } from 'react';
 import { formatRemainingEta } from '../data/mumbaiGeo';
-import type { BedField, Hospital, TriageResult } from '../types/triage';
+import {
+  DIVERSE_TREATMENT_PRESETS,
+  getDefaultTreatmentsForHospital,
+} from '../data/treatmentPresets';
+import type { BedField, Hospital, HospitalTreatment, TriageResult } from '../types/triage';
 
 interface HospitalERPortalProps {
   hospitals: Hospital[];
@@ -10,6 +26,11 @@ interface HospitalERPortalProps {
   simProgress: number;
   prefersReducedMotion: boolean;
   onAdjustBed: (hospitalId: string, field: BedField, delta: number) => void;
+  onToggleTreatment: (hospitalId: string, treatmentId: string) => void;
+  onAddTreatment: (
+    hospitalId: string,
+    treatment: Omit<HospitalTreatment, 'id'>
+  ) => { ok: boolean; error?: string };
 }
 
 const BED_ROWS: { field: BedField; label: string; shortLabel: string }[] = [
@@ -88,8 +109,18 @@ export function HospitalERPortal({
   simProgress,
   prefersReducedMotion,
   onAdjustBed,
+  onToggleTreatment,
+  onAddTreatment,
 }: HospitalERPortalProps) {
   const [selectedHospitalId, setSelectedHospitalId] = useState<string | null>(null);
+  const [treatmentCategoryFilter, setTreatmentCategoryFilter] = useState<string>('All');
+  const [newTreatmentProvided, setNewTreatmentProvided] = useState<boolean>(true);
+  const [customTreatmentName, setCustomTreatmentName] = useState<string>('');
+  const [customTreatmentCategory, setCustomTreatmentCategory] = useState<string>('Custom');
+  const [treatmentFeedback, setTreatmentFeedback] = useState<{
+    type: 'error' | 'success';
+    message: string;
+  } | null>(null);
 
   const selectedHospital = selectedHospitalId
     ? hospitals.find((h) => h.id === selectedHospitalId) ?? null
@@ -98,10 +129,88 @@ export function HospitalERPortal({
   const getBriefCountForHospital = (hospitalId: string) =>
     briefs.filter((b) => b.assignedHospital?.id === hospitalId).length;
 
+  const handleSelectHospital = (hospitalId: string | null) => {
+    setSelectedHospitalId(hospitalId);
+    setTreatmentFeedback(null);
+    setTreatmentCategoryFilter('All');
+    setCustomTreatmentName('');
+  };
+
   if (selectedHospital) {
     const facilityBriefs = briefs.filter((b) => b.assignedHospital?.id === selectedHospital.id);
     const totalBeds =
       selectedHospital.ICU_Beds + selectedHospital.Burn_Beds + selectedHospital.General_Beds;
+    const hospitalTreatments =
+      selectedHospital.treatments ?? getDefaultTreatmentsForHospital(selectedHospital);
+    const providedCount = hospitalTreatments.filter((t) => t.isProvided).length;
+
+    const categoryOptions = [
+      'All',
+      ...Array.from(new Set(hospitalTreatments.map((t) => t.category))),
+    ];
+    const filteredTreatments =
+      treatmentCategoryFilter === 'All'
+        ? hospitalTreatments
+        : hospitalTreatments.filter((t) => t.category === treatmentCategoryFilter);
+
+    const existingNormalizedSet = new Set(
+      hospitalTreatments.map((t) => t.name.trim().replace(/\s+/g, ' ').toLowerCase())
+    );
+
+    const handleAddPreset = (name: string, category: string) => {
+      const result = onAddTreatment(selectedHospital.id, {
+        name,
+        category,
+        isProvided: newTreatmentProvided,
+        isCustom: false,
+      });
+      if (!result.ok) {
+        setTreatmentFeedback({
+          type: 'error',
+          message: result.error ?? 'treatment already present',
+        });
+        return;
+      }
+      setTreatmentFeedback({
+        type: 'success',
+        message: `Added "${name}" as ${newTreatmentProvided ? 'Provided' : 'Not Provided'}.`,
+      });
+    };
+
+    const handleCustomTreatmentSubmit = (e: FormEvent) => {
+      e.preventDefault();
+      const trimmed = customTreatmentName.trim().replace(/\s+/g, ' ');
+      if (!trimmed) {
+        setTreatmentFeedback({
+          type: 'error',
+          message: 'Please enter a treatment name.',
+        });
+        return;
+      }
+
+      const result = onAddTreatment(selectedHospital.id, {
+        name: trimmed,
+        category: customTreatmentCategory,
+        isProvided: newTreatmentProvided,
+        isCustom: true,
+      });
+
+      if (!result.ok) {
+        setTreatmentFeedback({
+          type: 'error',
+          message: result.error ?? 'treatment already present',
+        });
+        return;
+      }
+
+      setCustomTreatmentName('');
+      setTreatmentFeedback({
+        type: 'success',
+        message: `Added custom treatment "${trimmed}" (${
+          newTreatmentProvided ? 'Provided' : 'Not Provided'
+        }).`,
+      });
+    };
 
     return (
       <section
@@ -116,7 +225,7 @@ export function HospitalERPortal({
           <div className="flex items-center gap-2.5">
             <button
               type="button"
-              onClick={() => setSelectedHospitalId(null)}
+              onClick={() => handleSelectHospital(null)}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-surface-container text-on-surface border border-outline-variant hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-on-surface cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -136,7 +245,7 @@ export function HospitalERPortal({
                 <button
                   key={h.id}
                   type="button"
-                  onClick={() => setSelectedHospitalId(h.id)}
+                  onClick={() => handleSelectHospital(h.id)}
                   className={`px-2 py-1 rounded-sm font-mono text-[11px] leading-[14px] font-semibold border tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-on-surface cursor-pointer ${
                     isCurrent
                       ? 'bg-primary-container text-on-primary-container border-primary-container'
@@ -247,6 +356,240 @@ export function HospitalERPortal({
             );
           })}
         </div>
+
+        {/* Admin Clinical Treatments & Capabilities Section */}
+        <section
+          aria-labelledby="heading-facility-treatments"
+          className="bg-surface-container border border-outline-variant rounded-md p-3.5 flex flex-col gap-3.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant pb-2.5">
+            <div className="flex items-center gap-2">
+              <Stethoscope className="w-4 h-4 text-on-surface-variant" strokeWidth={1.75} aria-hidden="true" />
+              <div>
+                <h3
+                  id="heading-facility-treatments"
+                  className="font-headline text-[18px] leading-[22px] font-bold text-on-surface"
+                >
+                  Treatments &amp; Clinical Procedures Provided
+                </h3>
+                <p className="font-body text-[12px] leading-[16px] text-on-surface-variant">
+                  Admin configuration: toggle whether {selectedHospital.name} provides each treatment, select from diverse presets, or add custom procedures.
+                </p>
+              </div>
+            </div>
+            <span className="font-mono text-[11px] leading-[15px] font-semibold px-2.5 py-1 rounded-sm bg-surface-container-low border border-outline-variant text-on-surface tabular-nums">
+              {providedCount} Provided / {hospitalTreatments.length} Configured
+            </span>
+          </div>
+
+          {/* Category Filter + Default Status Toggle for New Entries */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter treatments by category">
+              {categoryOptions.map((cat) => {
+                const active = treatmentCategoryFilter === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setTreatmentCategoryFilter(cat)}
+                    className={`px-2 py-1 rounded-sm font-label text-[11px] leading-[14px] font-semibold border cursor-pointer ${
+                      active
+                        ? 'bg-primary-container text-on-primary-container border-primary-container'
+                        : 'bg-surface-container-low text-on-surface-variant border-outline-variant hover:text-on-surface'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-1.5 text-[11px]">
+              <span className="font-label text-on-surface-variant font-medium">
+                New entry status:
+              </span>
+              <button
+                type="button"
+                onClick={() => setNewTreatmentProvided(true)}
+                className={`px-2 py-1 rounded-sm font-mono font-semibold border cursor-pointer ${
+                  newTreatmentProvided
+                    ? 'bg-stable-container text-on-stable-container border-stable'
+                    : 'bg-surface-container-low text-on-surface-variant border-outline-variant'
+                }`}
+              >
+                Provided
+              </button>
+              <button
+                type="button"
+                onClick={() => setNewTreatmentProvided(false)}
+                className={`px-2 py-1 rounded-sm font-mono font-semibold border cursor-pointer ${
+                  !newTreatmentProvided
+                    ? 'bg-critical-container text-on-critical-container border-critical'
+                    : 'bg-surface-container-low text-on-surface-variant border-outline-variant'
+                }`}
+              >
+                Not Provided
+              </button>
+            </div>
+          </div>
+
+          {/* Configured Treatments Checklist */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+            {filteredTreatments.map((t) => (
+              <div
+                key={t.id}
+                className={`flex items-center justify-between gap-2.5 p-2.5 rounded-sm border ${
+                  t.isProvided
+                    ? 'bg-surface-container-low border-outline-variant'
+                    : 'bg-surface-container border-outline-variant opacity-80'
+                }`}
+              >
+                <div className="min-w-0 flex flex-col gap-0.5">
+                  <span className="font-body text-[12px] leading-[16px] font-semibold text-on-surface truncate" title={t.name}>
+                    {t.name}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-mono text-[10px] leading-[13px] text-on-surface-variant">
+                      {t.category}
+                    </span>
+                    {t.isCustom && (
+                      <span className="font-mono text-[10px] leading-[13px] px-1 rounded-sm bg-surface-container border border-outline-variant text-on-surface-variant">
+                        Custom
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onToggleTreatment(selectedHospital.id, t.id)}
+                  aria-pressed={t.isProvided}
+                  title={`Click to mark as ${t.isProvided ? 'Not Provided' : 'Provided'}`}
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-sm font-mono text-[11px] leading-[14px] font-semibold border shrink-0 cursor-pointer transition-colors ${
+                    t.isProvided
+                      ? 'bg-stable-container text-on-stable-container border-stable hover:opacity-90'
+                      : 'bg-critical-container text-on-critical-container border-critical hover:opacity-90'
+                  }`}
+                >
+                  {t.isProvided ? (
+                    <>
+                      <Check className="w-3 h-3" strokeWidth={2} aria-hidden="true" />
+                      <span>Provided</span>
+                    </>
+                  ) : (
+                    <>
+                      <X className="w-3 h-3" strokeWidth={2} aria-hidden="true" />
+                      <span>Not Provided</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            ))}
+          </div>
+
+          {/* Diverse Presets + Custom Treatment Adder */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-2 border-t border-outline-variant">
+            {/* Diverse Presets Picker */}
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-label text-[12px] leading-[16px] font-semibold text-on-surface">
+                  Quick-Add Diverse Treatment Presets
+                </span>
+                <span className="font-mono text-[10px] text-on-surface-variant">
+                  Click preset to add ({newTreatmentProvided ? 'Provided' : 'Not Provided'})
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5 max-h-[150px] overflow-y-auto pr-1">
+                {DIVERSE_TREATMENT_PRESETS.map((preset) => {
+                  const isPresent = existingNormalizedSet.has(
+                    preset.name.trim().replace(/\s+/g, ' ').toLowerCase()
+                  );
+                  return (
+                    <button
+                      key={preset.name}
+                      type="button"
+                      onClick={() => handleAddPreset(preset.name, preset.category)}
+                      title={preset.description}
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-sm font-mono text-[11px] leading-[14px] border text-left cursor-pointer ${
+                        isPresent
+                          ? 'bg-surface-container-low text-on-surface-variant border-outline-variant'
+                          : 'bg-surface-container text-on-surface border-outline-variant hover:bg-surface-container-high'
+                      }`}
+                    >
+                      {isPresent ? (
+                        <Check className="w-3 h-3 text-stable shrink-0" strokeWidth={2} aria-hidden="true" />
+                      ) : (
+                        <Plus className="w-3 h-3 shrink-0" strokeWidth={2} aria-hidden="true" />
+                      )}
+                      <span>{preset.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Custom Treatment Form */}
+            <form onSubmit={handleCustomTreatmentSubmit} className="flex flex-col gap-2">
+              <span className="font-label text-[12px] leading-[16px] font-semibold text-on-surface">
+                Add Custom Treatment / Specialty
+              </span>
+              <div className="flex flex-wrap sm:flex-nowrap items-stretch gap-2">
+                <select
+                  aria-label="Custom treatment category"
+                  value={customTreatmentCategory}
+                  onChange={(e) => setCustomTreatmentCategory(e.target.value)}
+                  className="px-2.5 py-1.5 rounded-sm bg-surface-container-low text-on-surface border border-outline-variant font-mono text-[12px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-on-surface"
+                >
+                  <option value="Custom">Custom</option>
+                  <option value="Cardiology">Cardiology</option>
+                  <option value="Neurology">Neurology</option>
+                  <option value="Trauma & Burns">Trauma &amp; Burns</option>
+                  <option value="Critical Care">Critical Care</option>
+                  <option value="Pediatrics">Pediatrics</option>
+                  <option value="Emergency">Emergency</option>
+                  <option value="Specialized">Specialized</option>
+                </select>
+                <input
+                  type="text"
+                  value={customTreatmentName}
+                  onChange={(e) => {
+                    setCustomTreatmentName(e.target.value);
+                    if (treatmentFeedback) setTreatmentFeedback(null);
+                  }}
+                  placeholder="Enter treatment name (e.g. Dialysis Unit)..."
+                  aria-label="Custom treatment name"
+                  className="flex-1 min-w-[180px] px-2.5 py-1.5 rounded-sm bg-surface-container-low text-on-surface border border-outline-variant font-body text-[12px] placeholder:text-on-surface-variant focus-visible:outline focus-visible:outline-2 focus-visible:outline-on-surface"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-sm bg-primary-container text-on-primary-container hover:opacity-90 font-label text-[12px] font-semibold whitespace-nowrap cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+                  <span>Add</span>
+                </button>
+              </div>
+
+              {treatmentFeedback && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm border font-mono text-[11px] leading-[15px] font-semibold ${
+                    treatmentFeedback.type === 'error'
+                      ? 'bg-critical-container text-on-critical-container border-critical'
+                      : 'bg-stable-container text-on-stable-container border-stable'
+                  }`}
+                >
+                  {treatmentFeedback.type === 'error' ? (
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  ) : (
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  )}
+                  <span>{treatmentFeedback.message}</span>
+                </div>
+              )}
+            </form>
+          </div>
+        </section>
 
         {/* Facility-Specific Pre-Arrival Handovers */}
         <section aria-labelledby="heading-facility-briefs" className="flex flex-col gap-2.5">
@@ -392,7 +735,7 @@ export function HospitalERPortal({
                   <td className="py-2.5 px-3">
                     <button
                       type="button"
-                      onClick={() => setSelectedHospitalId(h.id)}
+                      onClick={() => handleSelectHospital(h.id)}
                       className="text-left font-title font-semibold text-on-surface hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-on-surface cursor-pointer"
                     >
                       <span className="font-mono text-[11px] text-on-surface-variant mr-1.5 tabular-nums">
@@ -470,7 +813,7 @@ export function HospitalERPortal({
                   <td className="py-2.5 px-3 text-right">
                     <button
                       type="button"
-                      onClick={() => setSelectedHospitalId(h.id)}
+                      onClick={() => handleSelectHospital(h.id)}
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-primary-container text-on-primary-container hover:opacity-90 font-label text-[11px] font-semibold whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-on-surface cursor-pointer"
                     >
                       <span>Open ER</span>
@@ -505,7 +848,7 @@ export function HospitalERPortal({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setSelectedHospitalId(h.id)}
+                  onClick={() => handleSelectHospital(h.id)}
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-sm bg-primary-container text-on-primary-container font-label text-[11px] font-semibold shrink-0 cursor-pointer"
                 >
                   <span>ER Page</span>
@@ -611,7 +954,7 @@ export function HospitalERPortal({
                   {assigned ? (
                     <button
                       type="button"
-                      onClick={() => setSelectedHospitalId(assigned.id)}
+                      onClick={() => handleSelectHospital(assigned.id)}
                       className="font-title text-[15px] leading-[20px] font-semibold text-on-surface hover:underline text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-on-surface cursor-pointer tabular-nums"
                     >
                       {hospLabel}

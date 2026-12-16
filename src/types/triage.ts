@@ -4,6 +4,14 @@ export type Severity = 'CRITICAL' | 'URGENT' | 'STABLE' | 'INVALID';
 
 export type ConsoleTab = 'dispatch' | 'corridor' | 'er-portal';
 
+export interface HospitalTreatment {
+  id: string;
+  name: string;
+  category: string;
+  isProvided: boolean;
+  isCustom?: boolean;
+}
+
 export interface Hospital {
   id: string;
   name: string;
@@ -14,6 +22,7 @@ export interface Hospital {
   General_Beds: number;
   Has_Cath_Lab: boolean;
   Has_Neuro_ICU: boolean;
+  treatments?: HospitalTreatment[];
 }
 
 export interface BypassedHospital {
