@@ -115,6 +115,7 @@ export async function runLiveTriageStream(
         transcript,
         hospitals,
         timestamp: new Date().toISOString(),
+        requestNonce: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       }),
     });
 
@@ -130,6 +131,7 @@ export async function runLiveTriageStream(
             transcript,
             hospitals,
             timestamp: new Date().toISOString(),
+            requestNonce: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
           }),
         });
         if (fallbackRes.ok) {
@@ -280,7 +282,11 @@ export async function fetchLiveAdvisory(
       headers: { 'Content-Type': 'application/json' },
       cache: 'no-store',
       signal,
-      body: JSON.stringify({ transcript }),
+      body: JSON.stringify({
+        transcript,
+        timestamp: new Date().toISOString(),
+        requestNonce: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      }),
     });
 
     if (res.status === 404 || res.status === 405 || res.status === 503) {

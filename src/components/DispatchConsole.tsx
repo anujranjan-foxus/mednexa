@@ -863,7 +863,7 @@ export function DispatchConsole({
                 ? `2 suggestions${advisoryUpdatedAt ? ` · ${advisoryUpdatedAt}` : ''}${
                     advisorySource === 'gemini-live' ? ' · Live' : ''
                   }`
-                : 'Auto-sync 7s'}
+                : 'Auto-sync 15s'}
             </span>
           </div>
           <ul className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1.5 list-disc pl-4 text-[12.5px] leading-[17.5px] text-on-secondary-container pr-1">
@@ -889,7 +889,7 @@ export function DispatchConsole({
               })
             ) : (
               <li className="text-on-surface-variant">
-                Monitoring transcript — silently updates 2 bulleted suggestions every 7s.
+                Monitoring transcript — updates 2 bulleted suggestions every 15s.
               </li>
             )}
           </ul>

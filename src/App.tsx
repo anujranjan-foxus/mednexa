@@ -121,7 +121,7 @@ export default function App() {
   const [livePreview, setLivePreview] = useState<StreamPartialPreview | null>(null);
   const [triageError, setTriageError] = useState<string | null>(null);
 
-  // Silent 7-second Dispatcher Follow-Up & Clinical Advisory state (strictly 2 suggestions)
+  // Silent 15-second Dispatcher Follow-Up & Clinical Advisory state (strictly 2 suggestions, no exceptions)
   const [advisorySuggestions, setAdvisorySuggestions] = useState<string[]>([]);
   const [advisoryUpdatedAt, setAdvisoryUpdatedAt] = useState<string | null>(null);
   const [advisorySource, setAdvisorySource] = useState<'gemini-live' | 'local-fallback' | null>(null);
@@ -130,7 +130,6 @@ export default function App() {
   const briefsRef = useRef<TriageResult[]>(briefs);
   const activeTriageRef = useRef<TriageResult | null>(activeTriage);
   const transcriptRef = useRef<string>(transcript);
-  const lastAdvisoryTranscriptRef = useRef<string>('');
   const advisoryAbortRef = useRef<AbortController | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const requestSeqRef = useRef<number>(0);
@@ -333,15 +332,29 @@ export default function App() {
     return () => cancelAnimationFrame(rafId);
   }, [simState.playing, prefersReducedMotion, activeTriage?.assignedHospital, simState.dispatchId]);
 
-  // Silent 7-second whole-transcript analyzer -> updates strictly 2 bullet suggestions
+  // Silent 15-second whole-transcript analyzer -> updates strictly 2 bullet suggestions every 15s, no exceptions
   const runSilentAdvisory = useCallback(async (textToAnalyze: string) => {
     const clean = stripHumanNamesFromTranscript(textToAnalyze);
-    if (clean.length < 4) return;
+    const nowTime = () =>
+      new Date().toLocaleTimeString('en-IN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      });
+
+    if (clean.length === 0) {
+      setAdvisorySuggestions([
+        'Ask caller for exact symptom onset time, consciousness level, and breathing status.',
+        'ADVISORY: Confirm exact Mumbai street landmark or building gate for ambulance access.',
+      ]);
+      setAdvisoryUpdatedAt(nowTime());
+      setAdvisorySource('local-fallback');
+      return;
+    }
 
     advisoryAbortRef.current?.abort();
     const controller = new AbortController();
     advisoryAbortRef.current = controller;
-    lastAdvisoryTranscriptRef.current = clean;
 
     const outcome = await fetchLiveAdvisory(clean, controller.signal);
     if (outcome.status === 'aborted') return;
@@ -353,19 +366,11 @@ export default function App() {
       return;
     }
 
-    if (outcome.status === 'unconfigured' || outcome.status === 'error') {
-      const localSuggestions = generateLocalAdvisory(clean).slice(0, 2);
-      if (localSuggestions.length > 0) {
-        setAdvisorySuggestions(localSuggestions);
-        setAdvisoryUpdatedAt(
-          new Date().toLocaleTimeString('en-IN', {
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit',
-          })
-        );
-        setAdvisorySource('local-fallback');
-      }
+    const localSuggestions = generateLocalAdvisory(clean).slice(0, 2);
+    if (localSuggestions.length > 0) {
+      setAdvisorySuggestions(localSuggestions);
+      setAdvisoryUpdatedAt(nowTime());
+      setAdvisorySource('local-fallback');
     }
   }, []);
 
@@ -373,11 +378,8 @@ export default function App() {
     if (activeTab !== 'dispatch') return;
 
     const intervalId = window.setInterval(() => {
-      const current = transcriptRef.current.trim();
-      if (current.length >= 4 && current !== lastAdvisoryTranscriptRef.current) {
-        void runSilentAdvisory(current);
-      }
-    }, 7000);
+      void runSilentAdvisory(transcriptRef.current);
+    }, 15000);
 
     return () => {
       window.clearInterval(intervalId);
@@ -395,7 +397,6 @@ export default function App() {
         setAdvisorySuggestions(result.copilotQuestions.slice(0, 2));
         setAdvisoryUpdatedAt(result.timestamp);
         setAdvisorySource(result.source === 'local-fallback' ? 'local-fallback' : 'gemini-live');
-        lastAdvisoryTranscriptRef.current = result.rawTranscript.trim();
       }
 
       if (result.severity === 'INVALID') {
@@ -666,7 +667,6 @@ export default function App() {
     hospitalsRef.current = freshHospitals;
     briefsRef.current = [];
     activeTriageRef.current = null;
-    lastAdvisoryTranscriptRef.current = '';
 
     setHospitals(freshHospitals);
     setTranscript(defaultTranscript);
