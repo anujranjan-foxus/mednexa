@@ -100,6 +100,14 @@ export const DEMO_PRESETS: DemoPreset[] = [
     transcript:
       'Hi, a cyclist slipped near IIT Bombay main gate. He has a suspected wrist fracture and minor scrapes on his knee. No head injury, completely conscious and talking normally.',
   },
+  {
+    key: 'stroke',
+    label: '4. Acute Stroke / Face Droop (Mulund)',
+    tag: 'STROKE',
+    severity: 'CRITICAL',
+    transcript:
+      'Emergency please! Near Mulund station, a 66-year-old patient suddenly cannot lift his right arm, one side of his face is drooping, and his speech became completely slurred 15 minutes ago!',
+  },
 ];
 
 export function cloneHospitals(list: Hospital[]): Hospital[] {

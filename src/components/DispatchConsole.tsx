@@ -568,7 +568,7 @@ export function DispatchConsole({
             {DEMO_PRESETS.map((preset) => {
               const isSelected = transcript.trim() === preset.transcript.trim();
               const tagClass =
-                preset.key === 'cardiac'
+                preset.key === 'cardiac' || preset.key === 'stroke'
                   ? 'text-on-critical-container bg-critical-container border-critical/40'
                   : preset.key === 'burn'
                   ? 'text-on-urgent-container bg-urgent-container border-urgent/40'

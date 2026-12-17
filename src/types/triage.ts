@@ -67,7 +67,7 @@ export interface TriageResult {
 }
 
 export interface DemoPreset {
-  key: 'cardiac' | 'burn' | 'fracture';
+  key: 'cardiac' | 'burn' | 'fracture' | 'stroke';
   label: string;
   tag: string;
   severity: Severity;
