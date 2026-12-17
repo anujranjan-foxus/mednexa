@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Circle,
   ClipboardList,
+  Download,
   MessageSquare,
   Mic,
   Phone,
@@ -19,6 +20,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { StreamPartialPreview } from '../config/webhooks';
 import { DEMO_PRESETS } from '../data/pranaData';
 import type { TriageResult } from '../types/triage';
+import { downloadPatientOverviewReport } from '../utils/patientReport';
 import { stripHumanNamesFromTranscript } from '../utils/privacySanitizer';
 
 interface SpeechRecognitionAlternative {
@@ -418,6 +420,7 @@ export function DispatchConsole({
     (isRunning && livePreview?.severity ? livePreview.severity : activeTriage?.severity) || 'PENDING';
   const isInvalid = displaySeverity === 'INVALID';
   const canSendErPrep = Boolean(activeTriage?.assignedHospital) && !isInvalid && !isRunning;
+  const canDownloadReport = Boolean(activeTriage) && !isInvalid && !isRunning;
 
   const assignedEta =
     activeTriage?.assignedEtaMins ?? activeTriage?.assignedHospital?.ETA_From_Powai ?? null;
@@ -1001,7 +1004,7 @@ export function DispatchConsole({
             </blockquote>
           </div>
 
-          <footer className="pt-2 border-t border-outline-variant flex items-center justify-between gap-2 no-print">
+          <footer className="pt-2 border-t border-outline-variant flex flex-wrap items-center justify-between gap-2 no-print">
             <div className="flex flex-col">
               <span className="font-mono text-[11px] leading-[15px] font-medium text-outline tabular-nums">
                 {activeTriage
@@ -1016,27 +1019,46 @@ export function DispatchConsole({
                 </span>
               )}
             </div>
-            <button
-              type="button"
-              disabled={!canSendErPrep}
-              onClick={() => activeTriage && onSendErPrepOverview(activeTriage.id)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[38px] xl:min-h-0 rounded-sm border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface whitespace-nowrap ${
-                !canSendErPrep
-                  ? 'bg-surface-container text-on-surface-variant border-outline-variant opacity-50 cursor-not-allowed'
-                  : activeTriage?.erPrepSentAt
-                  ? 'bg-stable-container text-on-stable-container border-stable hover:opacity-90 cursor-pointer'
-                  : 'bg-primary-container text-on-primary-container border-primary-container hover:opacity-90 cursor-pointer'
-              }`}
-            >
-              {activeTriage?.erPrepSentAt ? (
-                <Check className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-              ) : (
-                <Send className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
-              )}
-              <span className="font-label text-[12px] leading-[16px] font-semibold">
-                {activeTriage?.erPrepSentAt ? 'Resend ER Prep' : 'Send ER Prep Overview'}
-              </span>
-            </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                disabled={!canDownloadReport}
+                onClick={() => activeTriage && downloadPatientOverviewReport(activeTriage)}
+                title="Download clean symptom-only Patient Overview Report"
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[38px] xl:min-h-0 rounded-sm border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface whitespace-nowrap ${
+                  !canDownloadReport
+                    ? 'bg-surface-container text-on-surface-variant border-outline-variant opacity-50 cursor-not-allowed'
+                    : 'bg-surface-container-low text-on-surface border-outline-variant hover:bg-surface-container-highest cursor-pointer'
+                }`}
+              >
+                <Download className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <span className="font-label text-[12px] leading-[16px] font-semibold">
+                  Download Report
+                </span>
+              </button>
+
+              <button
+                type="button"
+                disabled={!canSendErPrep}
+                onClick={() => activeTriage && onSendErPrepOverview(activeTriage.id)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[38px] xl:min-h-0 rounded-sm border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-surface whitespace-nowrap ${
+                  !canSendErPrep
+                    ? 'bg-surface-container text-on-surface-variant border-outline-variant opacity-50 cursor-not-allowed'
+                    : activeTriage?.erPrepSentAt
+                    ? 'bg-stable-container text-on-stable-container border-stable hover:opacity-90 cursor-pointer'
+                    : 'bg-primary-container text-on-primary-container border-primary-container hover:opacity-90 cursor-pointer'
+                }`}
+              >
+                {activeTriage?.erPrepSentAt ? (
+                  <Check className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <Send className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                )}
+                <span className="font-label text-[12px] leading-[16px] font-semibold">
+                  {activeTriage?.erPrepSentAt ? 'Resend ER Prep' : 'Send ER Prep Overview'}
+                </span>
+              </button>
+            </div>
           </footer>
         </article>
 
