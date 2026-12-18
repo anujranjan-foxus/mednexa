@@ -1,4 +1,5 @@
 import type { BedField, Hospital, Severity, TriageResult } from '../types/triage';
+import { classifyNonThreateningCautionCase } from './cautionPolicy';
 import { matchCompatibleHospital } from './hospitalMatcher';
 import { stripHumanNamesFromTranscript } from './privacySanitizer';
 
@@ -35,7 +36,7 @@ function isInappropriateOrNonEmergency(raw: string): { invalid: boolean; reason:
     /\b(joke|weather|recipe|pizza|burger|biryani|cricket|score|movie|ticket|song|lyrics|poem|essay|code|python|javascript|homework|assignment|bitcoin|crypto|stock|prank|timepass|test call|testing 123|asdf|qwerty|fuck|shit|bitch|chutiya|bc|mc|idiot|stupid)\b/;
 
   const hasMedicalContext =
-    /\b(chest|dard|pain|heart|cardiac|burn|blast|fire|aag|fracture|bleed|khoon|accident|stroke|seizure|fits|mirgi|unconscious|behosh|faint|saans|breath|asthma|choking|poison|zeher|snake|saamp|cobra|viper|krait|dog|kutta|bite|katna|kaata|monkey|cat|rabies|sting|scorpion|bichhoo|drown|doob|heatstroke|loo|sugar|diabetic|hypoglycemia|dka|vomit|hematemesis|melena|diarrhea|dehydration|fever|bukhar|overdose|pregnant|labor|delivery|injury|hurt|wound|laceration|chakkar|dizzy|bp|hypertension|patient|ambulance|hospital|doctor|emergency|medical|trauma|shock|allergy|anaphylaxis|swelling|fall|slip|slid|cyclist|worker|papa|mummy|child|baby|electrocut|shocked|current|cold|sore throat|body ache|aches|stubbed|toe|paper cut|cut|bruise|bandage|hangover|drank|nausea|nauseous|iv fluid|fluids|sunburn|bug bite|rash|itch|taxi|ride|clinic|appointment|visit|waiting room|refill|pill|pills|pharmacy|medicine|medication|catheter|feeding tube|tube|lifting|lift|couch|chair|dementia|caregiver|exhaust|respite|overnight|panic|anxiety|anxious|urine|reflux|indigestion|acid|heartburn|spicy|asleep|numb|tingling|weak|weakness|droop|slur|speech|confusion|vision)\b/.test(
+    /\b(chest|dard|pain|heart|cardiac|burn|blast|fire|aag|fracture|bleed|khoon|accident|stroke|seizure|fits|mirgi|unconscious|behosh|faint|saans|breath|asthma|choking|poison|zeher|snake|saamp|cobra|viper|krait|dog|kutta|bite|katna|kaata|monkey|cat|rabies|sting|scorpion|bichhoo|drown|doob|heatstroke|loo|sugar|diabetic|hypoglycemia|dka|vomit|hematemesis|melena|diarrhea|dehydration|fever|bukhar|overdose|pregnant|labor|delivery|injury|hurt|wound|laceration|abrasion|scrape|scrapes|scraped|scratch|scratches|scratched|skinned|superficial|blister|splinter|strain|sprain|jammed|chakkar|dizzy|bp|hypertension|patient|ambulance|hospital|doctor|emergency|medical|medical center|trauma|shock|allergy|anaphylaxis|swelling|fall|slip|slid|cyclist|worker|papa|mummy|child|baby|electrocut|shocked|current|cold|cough|sneezing|runny nose|stuffy nose|sore throat|body ache|aches|stubbed|toe|paper cut|cut|bruise|bruises|bruised|bandage|hangover|drank|nausea|nauseous|iv fluid|fluids|sunburn|bug bite|rash|itch|taxi|ride|clinic|appointment|visit|waiting room|refill|pill|pills|pharmacy|medicine|medication|catheter|blocked|feeding tube|tube|lifting|lift|couch|chair|dementia|caregiver|exhaust|respite|overnight|panic|anxiety|anxious|urine|reflux|indigestion|acid|heartburn|spicy|asleep|numb|tingling|weak|weakness|droop|slur|speech|confusion|vision|headache|toothache|earache|constipation)\b/.test(
       lower
     );
 
@@ -103,7 +104,8 @@ export function runLocalTriage(rawInput: string, hospitals: Hospital[]): TriageR
   );
   const isSnakeBite = /\b(snake|saamp|cobra|viper|krait|russell|serpent)\b/.test(lower);
   const isScorpionSting = /\b(scorpion|bichhoo|bee sting|wasp|hornet)\b/.test(lower);
-  const isBurn = /burn|blast|cylinder|fire|aag|jalkar|40%|thermal|scald|acid|electric|electrocut/.test(lower) && !/sunburn|heartburn|acid reflux/.test(lower);
+  const cautionOverride = classifyNonThreateningCautionCase(transcript);
+  const isBurn = /burn|blast|cylinder|fire|aag|jalkar|40%|thermal|scald|acid|electric|electrocut/.test(lower) && !/sunburn|heartburn|acid reflux|mild burn|minor burn|small burn|first[- ]degree burn|superficial burn/.test(lower);
   const isCardiac = /chest|cardiac|heart|left arm|paseena|sweat|stemi|angina|seene|palpitation|bp high|hypertensive/.test(lower) && !/panic attack|medication refill|ran out of.*bp|blood pressure.*refill|acid reflux|mild indigestion/.test(lower);
   const isNeuro = /stroke|paralysis|lakwa|face droop|facial droop|drooping|arm drift|arm weakness|cannot lift|slurred|aphasia|be-fast|seizure|fits|mirgi|head injury|sar par chot|unconscious|behosh|faint|meningitis/.test(lower);
   const isDrowning = /\b(drown|doob|submers|pool|sea|river|lake|water aspirated)\b/.test(lower);
@@ -113,10 +115,6 @@ export function runLocalTriage(rawInput: string, hospitals: Hospital[]): TriageR
   const isRespiratory = /saans|breath|asthma|copd|choking|hypoxia|oxygen|wheez|anaphylaxis|throat swell|stridor/.test(lower) && !/no trouble breathing|zero.*breathing|not.*trouble breathing/.test(lower);
   const isGiOrMetabolic = /hematemesis|blood vomit|khoon ki ulti|melena|severe abdomen|appendic|dka|ketone|hypoglycemia|low sugar|sugar drop/.test(lower);
   const isSevereTrauma = /heavy bleed|khoon|highway|crush|amput|polytrauma|car crash|bike accident|run over|stab|knife|gunshot/.test(lower);
-  const isCautionLowAcuity =
-    /\b(cold|sore throat|body ache|aches|low[- ]grade fever|mild fever|stubbed|paper cut|bandage|hangover|drank too much|iv fluids|sunburn|bug bite|taxi|clinic appointment|visit someone|waiting room|medication refill|ran out of|catheter|feeding tube|lifting assist|slid off|couch|dementia|caregiver|respite|overnight|panic attack|dark urine|acid reflux|indigestion|heartburn|spicy food|fell asleep|leg asleep|general weakness|feeling weak)\b/.test(
-      lower
-    );
   const isMinorTrauma = /fracture|wrist|ankle|bone|haddi|scrape|sprain|fall|slip|cyclist|cut|wound|dislocat/.test(lower);
 
   let severity: Severity = 'URGENT';
@@ -143,7 +141,20 @@ export function runLocalTriage(rawInput: string, hospitals: Hospital[]): TriageR
   let needsNeuroIcu = false;
   let ambulanceId = 'MH-01-BL-2048';
 
-  if (isSnakeBite) {
+  if (cautionOverride) {
+    severity = cautionOverride.severity;
+    ambulanceTier = cautionOverride.ambulanceTier;
+    conditionCategory = cautionOverride.conditionCategory;
+    requiredUnit = cautionOverride.requiredUnit;
+    requiredBedField = cautionOverride.requiredBedField;
+    patientSummary = `${cautionOverride.patientSummaryNote}${
+      locationHint ? ` Location: ${locationHint}.` : ''
+    }${ageTag ? ` Patient age ~${ageTag}.` : ''}`;
+    redFlags = cautionOverride.redFlags;
+    copilotQuestions = cautionOverride.copilotQuestions;
+    requiredPrep = cautionOverride.requiredPrep;
+    ambulanceId = cautionOverride.ambulanceId;
+  } else if (isSnakeBite) {
     severity = 'CRITICAL';
     ambulanceTier = 'ALS-ICU';
     conditionCategory = 'Ophidism / Suspected Venomous Snakebite Envenomation';
@@ -471,45 +482,6 @@ export function runLocalTriage(rawInput: string, hospitals: Hospital[]): TriageR
       'Cervical Collar, Pelvic Binder & Trauma ICU Bed',
     ];
     ambulanceId = 'MH-01-EM-1099';
-  } else if (isCautionLowAcuity) {
-    const hasMaskedRiskTerm = /panic|anxiety|indigestion|reflux|heartburn|weakness|weak|asleep|numb|dizzy|slid off|fall/.test(
-      lower
-    );
-    severity = hasMaskedRiskTerm ? 'URGENT' : 'STABLE';
-    ambulanceTier = 'BLS';
-    conditionCategory = hasMaskedRiskTerm
-      ? 'Minor Trauma & Low-Acuity Triage (Rule Out Silent Cardiac / Stroke)'
-      : 'Minor Trauma & Non-Threatening Presentation — BLS Caution Dispatch';
-    requiredUnit = 'Trauma & Acute General ER (BLS Caution Evaluation)';
-    requiredBedField = 'General_Beds';
-    patientSummary = `${
-      hasMaskedRiskTerm
-        ? 'Low-acuity complaint requiring cautious BLS dispatch'
-        : 'Non-life-threatening minor trauma / care request'
-    }${locationHint ? ` near ${locationHint}` : ''}${
-      ageTag ? ` (${ageTag})` : ''
-    }; visual assessment unavailable by phone — BLS crew dispatched to rule out occult acute cardiac or neurological events.`;
-    redFlags = hasMaskedRiskTerm
-      ? [
-          'Cannot visually verify over phone',
-          'Rule out silent MI / masked stroke risk',
-          'BLS vitals & 12-lead ECG screen',
-        ]
-      : [
-          'Minor / non-threatening presentation',
-          'Err-on-side-of-caution BLS dispatch',
-          'Requires in-person vitals screening',
-        ];
-    copilotQuestions = [
-      'Since caller cannot be seen over phone, screen immediately for silent heart attack (chest pressure, jaw/arm discomfort, sweating) and stroke BE-FAST signs (face droop, arm weakness, slurred speech).',
-      'ADVISORY: BLS ambulance dispatched out of caution — keep patient seated calmly at rest, avoid walking or heavy meals, and report any shortness of breath or fainting.',
-    ];
-    requiredPrep = [
-      'Minor Trauma & General Triage Bay',
-      'In-Person Vitals, 12-Lead ECG & POC Glucose Rule-Out',
-      'General ER Bed Allocated',
-    ];
-    ambulanceId = 'MH-01-BL-2042';
   } else if (isMinorTrauma) {
     const isNoHeadInjury = /no head injury|completely conscious|talking normally/.test(lower);
     severity = isNoHeadInjury ? 'STABLE' : 'URGENT';

@@ -5,6 +5,10 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import type { BedField, Hospital, Severity, TriageResult } from './src/types/triage.ts';
+import {
+  classifyNonThreateningCautionCase,
+  enforceNonCriticalTraumaPolicy,
+} from './src/utils/cautionPolicy.ts';
 import { matchCompatibleHospital } from './src/utils/hospitalMatcher.ts';
 import { stripHumanNamesFromTranscript } from './src/utils/privacySanitizer.ts';
 
@@ -49,16 +53,17 @@ SCOPE & CLINICAL BREADTH:
   * Animal / Dog / Stray Canine / Monkey / Cat Bites: classify WHO Category I/II/III exposure, vascular/hemorrhage risk, anatomical rabies transit risk (face/neck/hands vs extremities), 15-min soap-and-running-water irrigation, ERIG/HRIG + ARV + TT prophylaxis, and contraindication against tight primary wound suturing or herbal pastes.
   * Snakebites / Ophidism: distinguish neurotoxic (ptosis, diplopia, dysphagia, bulbar/respiratory paralysis) vs hemotoxic/VICC (oozing, hematuria, ecchymosis, 20WBCT coagulopathy), strict limb immobilization at/below heart level, and strict prohibition on tourniquets, incisions, or venom suction.
   * Cardiac / ACS / STEMI / Arrhythmias / Hypertensive Emergency, Acute CVA / Code Stroke (BE-FAST: facial droop, arm drift/weakness, slurred speech/aphasia, sudden confusion/ataxia/vision loss, Last Known Well — classify as CRITICAL, ALS-ICU, needsNeuroIcu=true, ICU_Beds) / Status Epilepticus / TBI, Thermal/Electrical/Chemical Burns (%TBSA, Parkland, inhalation injury), Scorpion Sting, Submersion/Near-Drowning, Heatstroke, Organophosphate/Poisoning/Overdose, Anaphylaxis/Status Asthmaticus/COPD, Obstetric/Eclampsia/PPH, GI Hemorrhage/DKA/Hypoglycemia, Polytrauma/ATLS Hemorrhage, and Localized Musculoskeletal Trauma.
-- Non-Threatening / Low-Acuity Calls — ERR ON SIDE OF CAUTION (SHOW TRAUMA + SEND BLS AMBULANCE + SCREEN OVER PHONE):
+- Normal Injuries & Non-Threatening / Low-Acuity Calls — STRICTLY NON-CRITICAL (SHOW "TRAUMA" + SEND "BLS" AMBULANCE + SCREEN OVER PHONE):
+  * Normal or superficial injuries (e.g., minor scratches, scrapes, bruises, paper cuts, small/superficial cuts, abrasions, blisters, splinters, stubbed toes, mild sunburns, bug bites without dyspnea/anaphylaxis, mild sprains) MUST ALWAYS be marked severity = "STABLE" and NEVER CRITICAL or ALS-ICU.
   * NEVER reject minor, logistical, caregiver, or anxiety calls as INVALID. These include:
-    1. Minor ailments: common cold, sore throat, body aches, mild/low-grade fever (without OTC meds), stubbed toe, paper cut, superficial bruise/bleed needing only an adhesive bandage, hangover wanting IV fluids, mild sunburn, simple bug bite without anaphylaxis/dyspnea.
-    2. Logistical/financial workarounds: routine clinic ride / "free taxi" to hospital, visiting someone, attempting to skip waiting room, weekend BP/pain medication refills.
-    3. Chronic neglect & caregiver burnout: clogged urinary catheter, dislodged feeding tube (uncomfortable, not life-threatening), lifting assistance (uninjured elderly person slid off couch/chair), dementia/chronic illness caregiver respite.
-    4. Anxiety & misunderstood bodily sensations: panic attacks mimicking heart attack, dark urine (dehydration), mild acid reflux / mild indigestion after spicy food, limb/leg fell asleep, general weakness.
+    1. Minor ailments: common cold, sore throat, body aches, mild/low-grade fever (without OTC meds), minor scratches/scrapes/bruises, stubbed toe, paper cut, superficial bleeding needing an adhesive bandage, hangover wanting IV fluids, mild sunburn, simple bug bite without allergic reaction or trouble breathing.
+    2. Logistical/financial workarounds: "free taxi" / routine clinic appointment / visiting someone, attempting to skip waiting room, weekend BP/pain medication refills.
+    3. Chronic neglect & caregiver burnout: clogged urinary catheter, dislodged feeding tube (uncomfortable, not life-threatening), lifting assistance (uninjured elderly relative slid off couch), dementia/chronic illness caregiver exhaustion.
+    4. Anxiety & misunderstood bodily sensations: panic attacks mimicking heart attack, dark urine (dehydration), mild acid reflux / mild indigestion after spicy food, leg/limb fell asleep, general weakness.
   * Because a dispatcher cannot see the patient over the phone—and "mild indigestion" or "general weakness" or a "panic attack" can mask a silent heart attack or acute stroke (1-in-1000 masked catastrophe risk)—ALWAYS err on the side of caution:
-    - Set ambulanceTier = "BLS" (always send a BLS ambulance; never NONE), requiredBedField = "General_Beds", needsCathLab = false, needsNeuroIcu = false.
-    - Set severity = "URGENT" when indigestion/reflux, panic attack, general weakness, dizziness, or limb numbness/tingling could mask silent ACS or stroke; otherwise severity = "STABLE".
-    - Explicitly include Trauma & Minor Care framing in conditionCategory (e.g., "Minor Trauma / Low-Acuity Presentation — BLS Caution Dispatch") and requiredUnit ("Trauma & Acute General ER Bay (BLS In-Person Rule-Out)").
+    - NEVER use severity = "CRITICAL". Mark minor scratches, scrapes, bruises, small cuts, colds, hangovers, sunburns, bug bites, refills, routine device/catheter calls, caregiver exhaustion, and dark urine strictly as severity = "STABLE". Use severity = "URGENT" only when indigestion/reflux, panic attack, general weakness, dizziness, or limb numbness/asleep could mask silent ACS or stroke.
+    - ALWAYS set ambulanceTier = "BLS" (never ALS-ICU, never NONE), requiredBedField = "General_Beds", needsCathLab = false, needsNeuroIcu = false.
+    - Explicitly include the word "Trauma" in both conditionCategory and requiredUnit (e.g., "Minor Trauma & Non-Threatening Presentation — BLS Caution Dispatch" and "Trauma & Acute General ER (BLS Evaluation)").
     - In copilotQuestions, ask targeted phone screening questions to rule out silent myocardial infarction (chest pressure, jaw/arm radiation, sweating, dyspnea) and acute stroke (facial droop, arm weakness, slurred speech) while advising calm rest until BLS arrival.
 - Inappropriate / Pure Prank / Non-Medical Abuse (e.g., jokes, weather, pizza orders, random chat/gibberish, profanity with zero medical/care/transport request):
   * Classify strictly as severity = "INVALID", ambulanceTier = "NONE", requiredBedField = "General_Beds", needsCathLab = false, needsNeuroIcu = false, and explain clearly why dispatch is withheld.
@@ -235,27 +240,39 @@ function buildTriageResultFromParsed(
   transcript: string,
   hospitalList: Hospital[]
 ): TriageResult {
+  const cautionOverride = classifyNonThreateningCautionCase(transcript);
   const validSeverities: Severity[] = ['CRITICAL', 'URGENT', 'STABLE', 'INVALID'];
-  const severity: Severity = validSeverities.includes(parsed.severity as Severity)
+  const parsedSeverity: Severity = validSeverities.includes(parsed.severity as Severity)
     ? (parsed.severity as Severity)
     : 'URGENT';
 
+  const severity: Severity = cautionOverride ? cautionOverride.severity : parsedSeverity;
+
   const validTiers = ['ALS-ICU', 'BLS', 'NONE'] as const;
-  const ambulanceTier: 'ALS-ICU' | 'BLS' | 'NONE' =
-    severity === 'INVALID'
-      ? 'NONE'
-      : validTiers.includes(parsed.ambulanceTier as 'ALS-ICU' | 'BLS' | 'NONE')
-      ? (parsed.ambulanceTier as 'ALS-ICU' | 'BLS' | 'NONE')
-      : severity === 'CRITICAL'
-      ? 'ALS-ICU'
-      : 'BLS';
+  const ambulanceTier: 'ALS-ICU' | 'BLS' | 'NONE' = cautionOverride
+    ? 'BLS'
+    : severity === 'INVALID'
+    ? 'NONE'
+    : validTiers.includes(parsed.ambulanceTier as 'ALS-ICU' | 'BLS' | 'NONE')
+    ? (parsed.ambulanceTier as 'ALS-ICU' | 'BLS' | 'NONE')
+    : severity === 'CRITICAL'
+    ? 'ALS-ICU'
+    : 'BLS';
 
   const validBedFields: BedField[] = ['ICU_Beds', 'Burn_Beds', 'General_Beds'];
-  const requiredBedField: BedField = validBedFields.includes(parsed.requiredBedField as BedField)
+  const requiredBedField: BedField = cautionOverride
+    ? 'General_Beds'
+    : validBedFields.includes(parsed.requiredBedField as BedField)
     ? (parsed.requiredBedField as BedField)
     : 'General_Beds';
 
-  const conditionCategory = parsed.conditionCategory?.trim() || 'Acute Pre-Hospital Clinical Presentation';
+  const conditionCategory =
+    cautionOverride && !/trauma/i.test(parsed.conditionCategory ?? '')
+      ? cautionOverride.conditionCategory
+      : parsed.conditionCategory?.trim() ||
+        cautionOverride?.conditionCategory ||
+        'Acute Pre-Hospital Clinical Presentation';
+
   const nowStr = new Date().toLocaleTimeString('en-IN', {
     hour: '2-digit',
     minute: '2-digit',
@@ -298,37 +315,46 @@ function buildTriageResultFromParsed(
 
   const match = matchCompatibleHospital(hospitalList, {
     requiredBedField,
-    needsCathLab: Boolean(parsed.needsCathLab),
-    needsNeuroIcu: Boolean(parsed.needsNeuroIcu),
+    needsCathLab: cautionOverride ? false : Boolean(parsed.needsCathLab),
+    needsNeuroIcu: cautionOverride ? false : Boolean(parsed.needsNeuroIcu),
     transcript,
     incidentAreaHint: parsed.incidentArea,
   });
 
-  return {
+  const baseResult: TriageResult = {
     id: `triage-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     severity,
     ambulanceTier,
-    ambulanceId: selectAmbulanceUnitId(severity, ambulanceTier, conditionCategory),
-    requiredUnit: parsed.requiredUnit?.trim() || 'Emergency Resuscitation & Acute Care',
+    ambulanceId: cautionOverride
+      ? cautionOverride.ambulanceId
+      : selectAmbulanceUnitId(severity, ambulanceTier, conditionCategory),
+    requiredUnit:
+      cautionOverride && !/trauma/i.test(parsed.requiredUnit ?? '')
+        ? cautionOverride.requiredUnit
+        : parsed.requiredUnit?.trim() ||
+          cautionOverride?.requiredUnit ||
+          'Emergency Resuscitation & Acute Care',
     requiredBedField,
     conditionCategory,
     patientSummary:
-      parsed.patientSummary?.trim() || 'Acute clinical presentation requiring physician assessment.',
+      parsed.patientSummary?.trim() ||
+      cautionOverride?.patientSummaryNote ||
+      'Acute clinical presentation requiring physician assessment.',
     redFlags:
       Array.isArray(parsed.redFlags) && parsed.redFlags.length > 0
         ? parsed.redFlags.slice(0, 5)
-        : ['Clinical assessment indicated'],
+        : cautionOverride?.redFlags ?? ['Clinical assessment indicated'],
     copilotQuestions:
       Array.isArray(parsed.copilotQuestions) && parsed.copilotQuestions.length > 0
         ? parsed.copilotQuestions.slice(0, 2)
-        : [
+        : cautionOverride?.copilotQuestions ?? [
             'Assess AVPU responsiveness, respiratory effort, and active bleeding.',
             'ADVISORY: Keep patient comfortable and airway clear until ambulance arrival.',
           ],
     requiredPrep:
       Array.isArray(parsed.requiredPrep) && parsed.requiredPrep.length > 0
         ? parsed.requiredPrep.slice(0, 5)
-        : ['Triage Resuscitation Bay & Multiparameter Monitor'],
+        : cautionOverride?.requiredPrep ?? ['Triage Resuscitation Bay & Multiparameter Monitor'],
     assignedHospital: match.assignedHospital,
     bypassedHospitals: match.bypassedHospitals,
     bedLocked: match.bedLocked,
@@ -340,6 +366,8 @@ function buildTriageResultFromParsed(
     etaByHospitalId: match.etaByHospitalId,
     source: 'gemini-live',
   };
+
+  return enforceNonCriticalTraumaPolicy(baseResult, transcript);
 }
 
 async function startServer() {
