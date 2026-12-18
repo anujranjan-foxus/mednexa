@@ -25,7 +25,7 @@ export function hasTrueCriticalRedFlag(lower: string): boolean {
     );
 
   const hasTrueStroke =
-    /(face droop|facial droop|drooping|drool(?:ing)?|foam(?:ing)?|froth(?:ing)?|slurred|slurring|aphasia|cannot lift.*arm|cannot move|unable to move|arm drift|hemiparesis|hemiplegia|paralyz(?:e|ed|ing)?|paralys(?:is|ed)|\blakwa\b|be-fast|seizure|seizing|convuls(?:ion|ing)|\bfits\b|\bmirgi\b)/.test(
+    /(face droop|facial droop|drooping|slurred|aphasia|cannot lift.*arm|arm drift|hemiparesis|paralysis|\blakwa\b|be-fast|seizure|convulsion|\bfits\b|\bmirgi\b)/.test(
       lower
     );
 
@@ -39,7 +39,7 @@ export function hasTrueCriticalRedFlag(lower: string): boolean {
     /(anaphylaxis|throat swell|stridor|choking|unable to breathe|gasping|cyanosis)/.test(lower);
 
   const hasHighAcuityEmergency =
-    /(unconscious|unresponsive|collaps(?:e|ed)|\bbehosh\b|snakebite|\bsaamp\b|\bcobra\b|\bviper\b|\bkrait\b|scorpion|drown|\bdoob\b|heavy bleed|arterial bleed|khoon ki ulti|hematemesis|melena|gunshot|stabbed|amputat|polytrauma|organophosphate|pesticide|poison|\bzeher\b|overdose|eclampsia|postpartum hemorrhage|maul)/.test(
+    /(unconscious|unresponsive|\bbehosh\b|snakebite|\bsaamp\b|\bcobra\b|\bviper\b|\bkrait\b|scorpion|drown|\bdoob\b|heavy bleed|arterial bleed|khoon ki ulti|hematemesis|melena|gunshot|stabbed|amputat|polytrauma|organophosphate|pesticide|poison|\bzeher\b|overdose|eclampsia|postpartum hemorrhage|maul)/.test(
       lower
     );
 
@@ -60,14 +60,8 @@ export function classifyNonThreateningCautionCase(
     return null;
   }
 
-  const hasRabiesRiskScratchOrBite =
-    /\b(dog|kutta|stray|puppy|monkey|bandar|cat|billi|rabies)\b.*\b(bite|bit|kat|kaat|maul|scratch|scratched|lacerat)|\b(bite|bit|kaat|maul|scratch|scratched)\b.*\b(dog|kutta|stray|monkey|bandar|cat|billi|animal)\b/.test(
-      lower
-    );
-
   const isMinorAilmentOrInjury =
-    !hasRabiesRiskScratchOrBite &&
-    /\b(common cold|mild cold|cold|cough|coughing|runny nose|stuffy nose|congestion|sinus|sneezing|dry cough|sore throat|body ache|body aches|low[- ]grade fever|mild fever|slight fever|feverish|over[- ]the[- ]counter|otc|stubbed toe|stubbed|paper cut|papercuts?|superficial bleed|superficial bleeding|minor bleeding|bleeding (?:slightly|a little|a tiny bit)|little blood|small bruise|small bruises|minor bruise|minor bruises|little bruise|tiny bruise|bruis(?:e|es|ed)|adhesive bandage|bandage|band-aid|hangover|drank too much|nausea|nauseous|upset stomach|stomach ache|tummy ache|(?:mild|slight|minor|little)\s+(?:stomach pain|abdominal pain|diarrhea|vomiting|nausea|pain|ache|soreness|swelling|bump|rash|itch|itching|hives|cramp|cramps)|feeling unwell|feel unwell|feeling sick|feel sick|under the weather|iv fluids|mild sunburn|sunburns?|mild burn|minor burn|small burn|first[- ]degree burn|superficial burn|bug bites?|skin irritation|mild rash|minor rash|itchy|itching|minor injury|normal injury|(?:very\s+)?(?:minor|small|tiny|little|slight|superficial|surface)\s+(?:cut|cuts|wound|wounds|laceration|lacerations|injury|injuries|scrape|scrapes|scratch|scratches|bump|bumps|bleed|bleeding)|minor abrasion|abrasions?|scrap(?:e|es|ed)|scratch(?:es|ed)?|skinned (?:knee|elbow|arm|leg|knuckle)|blisters?|splinters?|sprain|mild sprain|twisted ankle|pulled muscle|muscle strain|sore muscle|muscle cramp|jammed (?:finger|toe)|wrist fracture|finger cut|minor nosebleed|hurt my (finger|toe|ankle|knee|wrist|elbow|shoulder|arm|leg)|mild headache|toothache|earache|constipation|backache|back ache)\b/.test(
+    /\b(common cold|cold|sore throat|body ache|body aches|low[- ]grade fever|mild fever|over[- ]the[- ]counter|otc|stubbed toe|stubbed|paper cut|papercut|superficial bleed|superficial bleeding|minor bleeding|small bruise|small bruises|minor bruise|minor bruises|bruised?|adhesive bandage|bandage|band-aid|hangover|drank too much|nauseous|iv fluids|mild sunburn|sunburn|sunburns|mild burn|minor burn|small burn|first[- ]degree burn|superficial burn|bug bite|bug bites|skin irritation|minor injury|normal injury|minor cut|small cut|minor wound|small wound|minor laceration|small laceration|minor abrasion|abrasions?|scrapes?|scraped|scratches?|sprain|twisted ankle|wrist fracture|finger cut|hurt my (finger|toe|ankle|knee|wrist|elbow|shoulder|arm|leg)|mild headache|toothache|earache|constipation)\b/.test(
       lower
     );
 

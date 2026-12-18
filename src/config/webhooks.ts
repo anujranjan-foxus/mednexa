@@ -206,7 +206,7 @@ export async function runLiveTriageStream(
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
-      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+      buffer += decoder.decode(value, { stream: true });
       let separatorIdx = buffer.indexOf('\n\n');
       while (separatorIdx !== -1) {
         const block = buffer.slice(0, separatorIdx).trim();
@@ -224,34 +224,6 @@ export async function runLiveTriageStream(
       return { status: 'error', message: streamError };
     }
     if (!finalResult) {
-      // Retry clean non-streaming endpoint before reporting failure
-      try {
-        const retryRes = await fetch('/api/triage', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          cache: 'no-store',
-          signal: callbacks?.signal,
-          body: JSON.stringify({
-            transcript,
-            hospitals,
-            timestamp: new Date().toISOString(),
-            requestNonce: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-          }),
-        });
-        if (retryRes.status === 503 || retryRes.status === 404) {
-          return { status: 'unconfigured' };
-        }
-        if (retryRes.ok) {
-          const retryData = (await retryRes.json()) as Partial<TriageResult>;
-          const normalized = normalizeTriagePayload(retryData, transcript, 'gemini-live');
-          if (normalized) {
-            callbacks?.onStage?.(4);
-            return { status: 'ok', result: normalized };
-          }
-        }
-      } catch {
-        // fall through to stream-closed error
-      }
       return { status: 'error', message: 'Live triage stream closed without a final result.' };
     }
     return { status: 'ok', result: finalResult };
@@ -322,14 +294,7 @@ export async function fetchLiveAdvisory(
     }
 
     if (!res.ok) {
-      let msg = `Advisory request failed (HTTP ${res.status}).`;
-      try {
-        const errBody = (await res.json()) as { error?: string };
-        if (errBody?.error) msg = errBody.error;
-      } catch {
-        // ignore JSON parse failure
-      }
-      return { status: 'error', message: msg };
+      return { status: 'error', message: `Advisory request failed (HTTP ${res.status}).` };
     }
 
     const data = (await res.json()) as {

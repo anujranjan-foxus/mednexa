@@ -4,7 +4,6 @@ import { matchCompatibleHospital } from './hospitalMatcher';
 import { stripHumanNamesFromTranscript } from './privacySanitizer';
 
 function extractLocationHint(lower: string): string | null {
-  if (/kanjurmarg/.test(lower)) return 'Kanjurmarg';
   if (/powai|hiranandani/.test(lower)) return 'Powai / Hiranandani Gardens';
   if (/bhandup|lbs/.test(lower)) return 'Bhandup (LBS Marg)';
   if (/iit|main gate/.test(lower)) return 'IIT Bombay Main Gate';
@@ -37,7 +36,7 @@ function isInappropriateOrNonEmergency(raw: string): { invalid: boolean; reason:
     /\b(joke|weather|recipe|pizza|burger|biryani|cricket|score|movie|ticket|song|lyrics|poem|essay|code|python|javascript|homework|assignment|bitcoin|crypto|stock|prank|timepass|test call|testing 123|asdf|qwerty|fuck|shit|bitch|chutiya|bc|mc|idiot|stupid)\b/;
 
   const hasMedicalContext =
-    /\b(chest|dard|pain|pains|ache|aching|hurting|backache|stomach ache|tummy ache|sore|soreness|unwell|sick|sickness|ill|upset|malaise|queasy|discomfort|tired|fatigue|under the weather|heart|cardiac|cancer|tumor|tumour|metastatic|chemo|chemotherapy|stage\s*[1-4]|burn|blast|fire|aag|fracture|broken|concussion|bleed|bleeding|blood|khoon|accident|stroke|paralyz(?:e|ed|ing)?|paralys(?:is|ed)|hemiplegia|hemiparesis|droop|drooping|drool|drooling|foam|foaming|froth|frothing|seizure|seizing|convuls(?:ion|ing)|shaking|tremor|fits|mirgi|unconscious|unresponsive|behosh|faint|fainted|fainting|collaps(?:e|ed)|saans|breath|breathing|asthma|choking|poison|zeher|snake|saamp|cobra|viper|krait|dog|kutta|bite|katna|kaata|monkey|cat|rabies|sting|scorpion|bichhoo|drown|doob|heatstroke|loo|sugar|diabetic|hypoglycemia|dka|vomit|vomiting|vomited|puking|hematemesis|melena|diarrhea|dehydration|fever|feverish|bukhar|overdose|pregnant|labor|delivery|injury|injuries|hurt|wound|wounds|laceration|abrasion|scrape|scrapes|scraped|scratch|scratches|scratched|skinned|superficial|blister|blisters|splinter|splinters|bump|bumps|strain|sprain|cramp|cramps|jammed|nosebleed|chakkar|dizzy|dizziness|lightheaded|vertigo|bp|hypertension|palpitation|palpitations|patient|hospital|doctor|emergency|medical|medical center|trauma|shock|allergy|anaphylaxis|hives|swelling|swollen|fall|slip|slid|cyclist|worker|papa|mummy|child|baby|electrocut|shocked|current|cold|cough|coughing|sneezing|runny nose|stuffy nose|congestion|sinus|sore throat|body ache|aches|stubbed|toe|paper cut|papercut|cut|cuts|bruise|bruises|bruised|bandage|hangover|drank|nausea|nauseous|iv fluid|fluids|sunburn|bug bite|rash|itch|itchy|itching|taxi|ride|clinic|appointment|visit|waiting room|refill|pill|pills|pharmacy|medicine|medication|catheter|blocked|feeding tube|tube|lifting|lift|couch|chair|dementia|caregiver|exhaust|respite|overnight|panic|anxiety|anxious|urine|reflux|indigestion|acid|heartburn|spicy|asleep|numb|numbness|tingling|weak|weakness|droop|slur|slurred|slurring|speech|aphasia|confusion|confused|vision|blurred|headache|migraine|toothache|earache|constipation)\b/.test(
+    /\b(chest|dard|pain|heart|cardiac|burn|blast|fire|aag|fracture|bleed|khoon|accident|stroke|seizure|fits|mirgi|unconscious|behosh|faint|saans|breath|asthma|choking|poison|zeher|snake|saamp|cobra|viper|krait|dog|kutta|bite|katna|kaata|monkey|cat|rabies|sting|scorpion|bichhoo|drown|doob|heatstroke|loo|sugar|diabetic|hypoglycemia|dka|vomit|hematemesis|melena|diarrhea|dehydration|fever|bukhar|overdose|pregnant|labor|delivery|injury|hurt|wound|laceration|abrasion|scrape|scraped|scratch|blister|splinter|chakkar|dizzy|bp|hypertension|patient|ambulance|hospital|doctor|emergency|medical|medical center|trauma|shock|allergy|anaphylaxis|swelling|fall|slip|slid|cyclist|worker|papa|mummy|child|baby|electrocut|shocked|current|cold|sore throat|body ache|aches|stubbed|toe|paper cut|cut|bruise|bruised|bandage|hangover|drank|nausea|nauseous|iv fluid|fluids|sunburn|bug bite|rash|itch|taxi|ride|clinic|appointment|visit|waiting room|refill|pill|pills|pharmacy|medicine|medication|catheter|blocked|feeding tube|tube|lifting|lift|couch|chair|dementia|caregiver|exhaust|respite|overnight|panic|anxiety|anxious|urine|reflux|indigestion|acid|heartburn|spicy|asleep|numb|tingling|weak|weakness|droop|slur|speech|confusion|vision|headache|toothache|earache|constipation)\b/.test(
       lower
     );
 
@@ -45,7 +44,7 @@ function isInappropriateOrNonEmergency(raw: string): { invalid: boolean; reason:
     return {
       invalid: true,
       reason:
-        'No action taken. Non-important or prank communication flagged during intake screening — no ambulance dispatched.',
+        'Non-medical or inappropriate communication flagged during intake assessment. Emergency dispatch is restricted strictly to acute medical emergencies and trauma.',
     };
   }
 
@@ -53,7 +52,7 @@ function isInappropriateOrNonEmergency(raw: string): { invalid: boolean; reason:
     return {
       invalid: true,
       reason:
-        'No action taken. Caller did not report any medical issue or symptom — no ambulance dispatched.',
+        'No identifiable clinical syndrome, mechanism of injury, or physiological red flags detected. Verify emergency medical necessity before unit mobilization.',
     };
   }
 
@@ -75,20 +74,20 @@ export function runLocalTriage(rawInput: string, hospitals: Hospital[]): TriageR
       severity: 'INVALID',
       ambulanceTier: 'NONE',
       ambulanceId: 'NO-DISPATCH',
-      requiredUnit: 'No Action Taken',
+      requiredUnit: 'No Dispatch — Non-Emergency / Invalid Intake',
       requiredBedField: 'General_Beds',
-      conditionCategory: 'No Action Taken — Non-Important / Unrelated Call',
+      conditionCategory: 'Non-Emergency / Non-Clinical Intake Screening',
       patientSummary: invalidCheck.reason,
-      redFlags: ['No medical issue detected', 'Non-important / unrelated call', 'No action taken'],
+      redFlags: ['No physiological red flags', 'Non-medical / invalid intake', 'Zero EMS resource allocation'],
       copilotQuestions: [
-        'Verify emergency intent directly: "Is a patient currently experiencing any medical issue, injury, pain, or symptom?"',
-        'ADVISORY: No action taken for non-medical / prank calls; keep line clear for medical cases.',
+        'Verify emergency intent directly: "Is a patient currently experiencing acute pain, bleeding, altered consciousness, or respiratory distress?"',
+        'ADVISORY: Confirm exact Mumbai street landmark or building gate; keep line clear for verified medical emergencies.',
       ],
-      requiredPrep: ['No Action Taken', 'No ER Bed Allocated'],
+      requiredPrep: ['No ER Bed Allocated', 'Log Intake Screening Disposition'],
       assignedHospital: null,
       bypassedHospitals: [],
       bedLocked: false,
-      bedNote: 'No action taken — no ambulance dispatched or hospital bed allocated',
+      bedNote: 'No ambulance dispatched or hospital bed allocated',
       rawTranscript: transcript,
       timestamp: nowStr,
       source: 'local-fallback',
@@ -108,7 +107,7 @@ export function runLocalTriage(rawInput: string, hospitals: Hospital[]): TriageR
   const cautionOverride = classifyNonThreateningCautionCase(transcript);
   const isBurn = /burn|blast|cylinder|fire|aag|jalkar|40%|thermal|scald|acid|electric|electrocut/.test(lower) && !/sunburn|heartburn|acid reflux|mild burn|minor burn|small burn|first[- ]degree burn|superficial burn/.test(lower);
   const isCardiac = /chest|cardiac|heart|left arm|paseena|sweat|stemi|angina|seene|palpitation|bp high|hypertensive/.test(lower) && !/panic attack|medication refill|ran out of.*bp|blood pressure.*refill|acid reflux|mild indigestion/.test(lower);
-  const isNeuro = /stroke|paralyz(?:e|ed|ing)?|paralys(?:is|ed)|hemiplegia|hemiparesis|lakwa|face droop|facial droop|drooping|drool(?:ing)?|foam(?:ing)?|froth(?:ing)?|arm drift|arm weakness|cannot lift|cannot move|unable to move|one side|slurred|slurring|aphasia|be-fast|seizure|seizing|convuls(?:ion|ing)|fits|mirgi|head injury|sar par chot|unconscious|unresponsive|behosh|faint(?:ed|ing)?|collaps(?:e|ed)|meningitis/.test(lower);
+  const isNeuro = /stroke|paralysis|lakwa|face droop|facial droop|drooping|arm drift|arm weakness|cannot lift|slurred|aphasia|be-fast|seizure|fits|mirgi|head injury|sar par chot|unconscious|behosh|faint|meningitis/.test(lower);
   const isDrowning = /\b(drown|doob|submers|pool|sea|river|lake|water aspirated)\b/.test(lower);
   const isHeatstroke = /\b(heatstroke|heat stroke|sunstroke|loo|hyperthermia|high temp)\b/.test(lower);
   const isPoison = /poison|zeher|overdose|pesticide|rat kill|organophosphate|acid ingest|phenyl|harpic/.test(lower);
@@ -304,43 +303,28 @@ export function runLocalTriage(rawInput: string, hospitals: Hospital[]): TriageR
     severity = 'CRITICAL';
     ambulanceTier = 'ALS-ICU';
     needsNeuroIcu = true;
-    const isSeizure = /seizure|seizing|fits|mirgi|convuls|foam|foaming|froth|frothing/.test(lower);
-    const hasFocalStroke = /stroke|paralyz|paralys|hemiplegia|hemiparesis|face droop|facial droop|drooping|drool|arm drift|arm weakness|cannot lift|cannot move|unable to move|slur|aphasia|lakwa/.test(lower);
+    const isSeizure = /seizure|fits|mirgi/.test(lower);
     const isHeadTrauma = /head injury|sar par chot/.test(lower);
-    const hasOncologyCns = /cancer|tumor|tumour|metastatic/.test(lower);
-    conditionCategory =
-      isSeizure && hasFocalStroke
-        ? 'Acute Code Stroke & Active Seizure (Status Epilepticus Hazard)'
-        : isSeizure
-        ? 'Status Epilepticus / Acute Convulsive Episode'
-        : isHeadTrauma
-        ? 'Moderate-to-Severe Traumatic Brain Injury (TBI)'
-        : 'Acute Cerebrovascular Accident (CVA) — Code Stroke';
+    conditionCategory = isSeizure
+      ? 'Status Epilepticus / Acute Convulsive Episode'
+      : isHeadTrauma
+      ? 'Moderate-to-Severe Traumatic Brain Injury (TBI)'
+      : 'Acute Cerebrovascular Accident (CVA) — Code Stroke';
     requiredUnit = 'Neuro ICU + Urgent Non-Contrast CT Stroke Bay';
     requiredBedField = 'ICU_Beds';
-    patientSummary =
-      isSeizure && hasFocalStroke
-        ? `Acute unilateral paralysis/facial drooling with active oral foaming/seizure activity${
-            hasOncologyCns ? ' on background of Stage-4 malignancy (suspected intracranial / leptomeningeal emergency)' : ''
-          }${locationHint ? ` near ${locationHint}` : ''}; immediate airway protection, anticonvulsant rescue, and Code Stroke Neuro ICU transfer mandated.`
-        : isSeizure
-        ? `Active or recurrent generalized tonic-clonic seizure${locationHint ? ` near ${locationHint}` : ''}; airway aspiration hazard and parenteral benzodiazepine protocol indicated.`
-        : isHeadTrauma
-        ? `Craniocerebral trauma with altered sensorium${locationHint ? ` near ${locationHint}` : ''}; mandates inline C-spine stabilization and emergent CT neuro-imaging.`
-        : `Focal neurological deficit / acute encephalopathy${locationHint ? ` near ${locationHint}` : ''}; time-critical Code Stroke evaluation for IV thrombolysis / mechanical thrombectomy window.`;
-    redFlags =
-      isSeizure && hasFocalStroke
-        ? [
-            'Hemiplegia / focal facial droop or drooling',
-            'Active oral foaming / seizure aspiration risk',
-            ...(hasOncologyCns ? ['Malignancy CNS metastasis emergency'] : ['Time-critical Neuro ICU Stroke alert']),
-          ]
-        : isSeizure
-        ? ['Refractory / recurrent seizure activity', 'Airway aspiration & hypoxia risk', 'Post-ictal GCS depression']
-        : ['Focal neurological deficit (BE-FAST)', 'Altered sensorium / raised ICP risk', 'Time-critical CT Stroke protocol'];
+    patientSummary = isSeizure
+      ? `Active or recurrent generalized tonic-clonic seizure${locationHint ? ` near ${locationHint}` : ''}; airway aspiration hazard and parenteral benzodiazepine protocol indicated.`
+      : isHeadTrauma
+      ? `Craniocerebral trauma with altered sensorium${locationHint ? ` near ${locationHint}` : ''}; mandates inline C-spine stabilization and emergent CT neuro-imaging.`
+      : `Focal neurological deficit / acute encephalopathy${locationHint ? ` near ${locationHint}` : ''}; time-critical Code Stroke evaluation for IV thrombolysis / mechanical thrombectomy window.`;
+    redFlags = isSeizure
+      ? ['Refractory / recurrent seizure activity', 'Airway aspiration & hypoxia risk', 'Post-ictal GCS depression']
+      : ['Focal neurological deficit (BE-FAST)', 'Altered sensorium / raised ICP risk', 'Time-critical CT Stroke protocol'];
     copilotQuestions = [
-      'Confirm whether foaming/convulsions are continuous right now, breathing adequacy, and exact "Last Known Well" onset time.',
-      'ADVISORY: Immediately turn patient onto left lateral recovery position to clear oral foaming/drooling secretions and prevent airway aspiration — do NOT put fingers or water in the mouth.',
+      'Establish exact "Last Known Well" timestamp and check BE-FAST signs (facial droop, arm drift, dysarthria).',
+      'Check if patient is diabetic (rule out neuroglycopenia/hypoglycemia mimicking stroke) or on oral anticoagulants.',
+      'ADVISORY: If seizing or unconscious, place patient in left lateral recovery position to prevent aspiration.',
+      'CONTRAINDICATION ADVISORY: Do NOT force spoons, fingers, or water into the mouth during convulsions, and keep head/neck neutral if trauma occurred.',
     ];
     requiredPrep = [
       'Code Stroke Non-Contrast CT & CT-Angio Priority Slot',

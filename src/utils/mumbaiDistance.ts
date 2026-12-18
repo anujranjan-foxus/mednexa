@@ -87,7 +87,7 @@ export const MUMBAI_INCIDENT_LOCATIONS: MumbaiLocation[] = [
   {
     id: 'kanjurmarg',
     label: 'Kanjurmarg / Vikhroli (EEH)',
-    shortLabel: 'Kanjurmarg',
+    shortLabel: 'Vikhroli',
     lat: 19.1145,
     lng: 72.9324,
     x: 266,

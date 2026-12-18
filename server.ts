@@ -17,23 +17,8 @@ const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
 
-function getConfiguredGeminiApiKey(): string | null {
-  const candidates = [
-    process.env.GEMINI_API_KEY,
-    process.env.GOOGLE_API_KEY,
-    process.env.API_KEY,
-  ];
-  for (const raw of candidates) {
-    if (typeof raw !== 'string') continue;
-    const trimmed = raw.trim();
-    if (!trimmed || trimmed === 'MY_GEMINI_API_KEY') continue;
-    return trimmed;
-  }
-  return null;
-}
-
 function getTextAi(): GoogleGenAI | null {
-  const apiKey = getConfiguredGeminiApiKey();
+  const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return null;
   return new GoogleGenAI({
     apiKey,
@@ -46,7 +31,7 @@ function getTextAi(): GoogleGenAI | null {
 }
 
 function getAudioAi(): GoogleGenAI | null {
-  const apiKey = getConfiguredGeminiApiKey();
+  const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return null;
   return new GoogleGenAI({
     apiKey,
@@ -59,68 +44,6 @@ function getAudioAi(): GoogleGenAI | null {
   });
 }
 
-function parseJsonObjectFromModel<T>(rawText: string): T {
-  const trimmed = rawText.trim();
-  const fencedMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
-  const candidate = fencedMatch?.[1]?.trim() || trimmed;
-  const objMatch = candidate.match(/(\{[\s\S]*\})/);
-  const jsonSlice = objMatch?.[1] || candidate;
-  return JSON.parse(jsonSlice) as T;
-}
-
-function extractInteractionText(interaction: unknown): string {
-  if (!interaction || typeof interaction !== 'object') return '';
-  const record = interaction as {
-    output_text?: unknown;
-    outputs?: Array<{ type?: string; text?: string }>;
-    steps?: Array<{
-      type?: string;
-      content?: Array<{ type?: string; text?: string }>;
-    }>;
-  };
-
-  if (typeof record.output_text === 'string' && record.output_text.trim()) {
-    return record.output_text.trim();
-  }
-
-  if (Array.isArray(record.outputs)) {
-    const outText = record.outputs
-      .filter((o) => o && o.type === 'text' && typeof o.text === 'string')
-      .map((o) => o.text as string)
-      .join('');
-    if (outText.trim()) return outText.trim();
-  }
-
-  if (Array.isArray(record.steps)) {
-    const stepText = record.steps
-      .filter((s) => s && s.type === 'model_output' && Array.isArray(s.content))
-      .flatMap((s) => s.content ?? [])
-      .filter((c) => c && c.type === 'text' && typeof c.text === 'string')
-      .map((c) => c.text as string)
-      .join('');
-    if (stepText.trim()) return stepText.trim();
-  }
-
-  return '';
-}
-
-function formatGeminiApiError(err: unknown, fallback: string): string {
-  const raw = err instanceof Error ? err.message : typeof err === 'string' ? err : fallback;
-  if (/API_KEY_INVALID|API key not valid|invalid api key/i.test(raw)) {
-    return 'Gemini API key is invalid or rejected. Update GEMINI_API_KEY in Settings > Secrets.';
-  }
-  if (/PERMISSION_DENIED|403/i.test(raw)) {
-    return 'Gemini API permission denied (HTTP 403). Verify GEMINI_API_KEY access in Settings > Secrets.';
-  }
-  if (/RESOURCE_EXHAUSTED|429|quota|rate limit/i.test(raw)) {
-    return 'Gemini API quota or rate limit exceeded (HTTP 429). Retry shortly or check billing/quota.';
-  }
-  if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|fetch failed/i.test(raw)) {
-    return 'Unable to reach Gemini API from server (network error).';
-  }
-  return raw || fallback;
-}
-
 const TRIAGE_SYSTEM_INSTRUCTION = `You are an expert Pre-Hospital Emergency Medical Dispatcher & Clinical Assessment Physician AI for Mumbai Emergency Services (NHM Protocol).
 Analyze the caller transcript (English, Hindi, Hinglish, or Marathi-accented phrasing) and output precise structured clinical assessment JSON.
 
@@ -131,21 +54,19 @@ SCOPE & CLINICAL BREADTH:
   * Snakebites / Ophidism: distinguish neurotoxic (ptosis, diplopia, dysphagia, bulbar/respiratory paralysis) vs hemotoxic/VICC (oozing, hematuria, ecchymosis, 20WBCT coagulopathy), strict limb immobilization at/below heart level, and strict prohibition on tourniquets, incisions, or venom suction.
   * Cardiac / ACS / STEMI / Arrhythmias / Hypertensive Emergency, Acute CVA / Code Stroke (BE-FAST: facial droop, arm drift/weakness, slurred speech/aphasia, sudden confusion/ataxia/vision loss, Last Known Well — classify as CRITICAL, ALS-ICU, needsNeuroIcu=true, ICU_Beds) / Status Epilepticus / TBI, Thermal/Electrical/Chemical Burns (%TBSA, Parkland, inhalation injury), Scorpion Sting, Submersion/Near-Drowning, Heatstroke, Organophosphate/Poisoning/Overdose, Anaphylaxis/Status Asthmaticus/COPD, Obstetric/Eclampsia/PPH, GI Hemorrhage/DKA/Hypoglycemia, Polytrauma/ATLS Hemorrhage, and Localized Musculoskeletal Trauma.
 - Normal Injuries & Non-Threatening / Low-Acuity Calls — STRICTLY NON-CRITICAL (SHOW "TRAUMA" + SEND "BLS" AMBULANCE + SCREEN OVER PHONE):
-  * Normal or superficial injuries (e.g., minor scratches, scrapes, bruises, paper cuts, small/superficial cuts, abrasions, blisters, splinters, stubbed toes, mild sunburns, bug bites without dyspnea/anaphylaxis, mild sprains) MUST ALWAYS be marked severity = "STABLE" and NEVER CRITICAL or ALS-ICU.
+  * Normal injuries (e.g., stubbed toes, paper cuts, superficial bleeding/bruises, minor scrapes, mild sunburns, bug bites without dyspnea/anaphylaxis, simple sprains/closed wrist fracture) MUST NEVER be classified as CRITICAL and NEVER dispatch ALS-ICU.
   * NEVER reject minor, logistical, caregiver, or anxiety calls as INVALID. These include:
-    1. Minor ailments: common cold, sore throat, body aches, mild/low-grade fever (without OTC meds), minor scratches/scrapes/bruises, stubbed toe, paper cut, superficial bleeding needing an adhesive bandage, hangover wanting IV fluids, mild sunburn, simple bug bite without allergic reaction or trouble breathing.
+    1. Minor ailments: common cold, sore throat, body aches, mild/low-grade fever (without OTC meds), stubbed toe, paper cut, superficial bruise/bleed needing adhesive bandage, hangover wanting IV fluids, mild sunburn, simple bug bite without allergic reaction or trouble breathing.
     2. Logistical/financial workarounds: "free taxi" / routine clinic appointment / visiting someone, attempting to skip waiting room, weekend BP/pain medication refills.
     3. Chronic neglect & caregiver burnout: clogged urinary catheter, dislodged feeding tube (uncomfortable, not life-threatening), lifting assistance (uninjured elderly relative slid off couch), dementia/chronic illness caregiver exhaustion.
     4. Anxiety & misunderstood bodily sensations: panic attacks mimicking heart attack, dark urine (dehydration), mild acid reflux / mild indigestion after spicy food, leg/limb fell asleep, general weakness.
   * Because a dispatcher cannot see the patient over the phone—and "mild indigestion" or "general weakness" or a "panic attack" can mask a silent heart attack or acute stroke (1-in-1000 masked catastrophe risk)—ALWAYS err on the side of caution:
-    - NEVER use severity = "CRITICAL". Mark minor scratches, scrapes, bruises, small cuts, colds, hangovers, sunburns, bug bites, refills, routine device/catheter calls, caregiver exhaustion, dark urine, or ANY slightest medical symptom strictly as severity = "STABLE". Use severity = "URGENT" only when indigestion/reflux, panic attack, general weakness, dizziness, or limb numbness/asleep could mask silent ACS or stroke.
+    - NEVER use severity = "CRITICAL". Set severity = "URGENT" when indigestion/reflux, panic attack, general weakness, dizziness, or limb numbness/asleep could mask silent ACS or stroke; otherwise severity = "STABLE".
     - ALWAYS set ambulanceTier = "BLS" (never ALS-ICU, never NONE), requiredBedField = "General_Beds", needsCathLab = false, needsNeuroIcu = false.
-    - DISPATCH REGARDLESS OF PHRASING: Dispatch the appropriate ambulance (BLS for slight/minor issues, ALS-ICU for critical emergencies) REGARDLESS of whether the caller says "send ambulance", "send rescue", "don't send ambulance", or anything else — base dispatch strictly on whether ANY medical issue is present.
     - Explicitly include the word "Trauma" in both conditionCategory and requiredUnit (e.g., "Minor Trauma & Non-Threatening Presentation — BLS Caution Dispatch" and "Trauma & Acute General ER (BLS Evaluation)").
     - In copilotQuestions, ask targeted phone screening questions to rule out silent myocardial infarction (chest pressure, jaw/arm radiation, sweating, dyspnea) and acute stroke (facial droop, arm weakness, slurred speech) while advising calm rest until BLS arrival.
-- Non-Important / Prank / Speaking Something Else (e.g., prank calls, jokes, weather, pizza orders, random chat/gibberish, profanity or unrelated chatter with ZERO medical issue/symptom):
-  * Classify strictly as severity = "INVALID", ambulanceTier = "NONE", requiredUnit = "No Action Taken", conditionCategory = "No Action Taken — Non-Important / Unrelated Call", patientSummary starting with "No action taken.", requiredBedField = "General_Beds", needsCathLab = false, needsNeuroIcu = false.
-  * IMPORTANT: If there is even the slightest medical issue (even a very minor scratch, tiny cut, mild headache, slight cough), do NOT return INVALID — always send a BLS ambulance instead!
+- Inappropriate / Pure Prank / Non-Medical Abuse (e.g., jokes, weather, pizza orders, random chat/gibberish, profanity with zero medical/care/transport request):
+  * Classify strictly as severity = "INVALID", ambulanceTier = "NONE", requiredBedField = "General_Beds", needsCathLab = false, needsNeuroIcu = false, and explain clearly why dispatch is withheld.
 
 STYLE & TECHNICAL RIGOR:
 - Use precise clinical and emergency-medicine terminology (e.g., hemodynamic instability, diaphoresis, neurovascular intactness, 20WBCT coagulopathy, WHO Category III rabies prophylaxis, RIG infiltration, bulbar palsy, Parkland crystalloid resuscitation, C-spine immobilization, SpO2 hypoxemia, ATLS hemostasis, semi-Fowler positioning).
@@ -327,15 +248,14 @@ function buildTriageResultFromParsed(
 
   const severity: Severity = cautionOverride ? cautionOverride.severity : parsedSeverity;
 
+  const validTiers = ['ALS-ICU', 'BLS', 'NONE'] as const;
   const ambulanceTier: 'ALS-ICU' | 'BLS' | 'NONE' = cautionOverride
     ? 'BLS'
     : severity === 'INVALID'
     ? 'NONE'
+    : validTiers.includes(parsed.ambulanceTier as 'ALS-ICU' | 'BLS' | 'NONE')
+    ? (parsed.ambulanceTier as 'ALS-ICU' | 'BLS' | 'NONE')
     : severity === 'CRITICAL'
-    ? parsed.ambulanceTier === 'BLS'
-      ? 'BLS'
-      : 'ALS-ICU'
-    : parsed.ambulanceTier === 'ALS-ICU'
     ? 'ALS-ICU'
     : 'BLS';
 
@@ -360,37 +280,33 @@ function buildTriageResultFromParsed(
   });
 
   if (severity === 'INVALID') {
-    const rawSummary =
-      parsed.patientSummary?.trim() ||
-      'Call does not describe a medical issue or emergency — no ambulance dispatched.';
-    const noActionSummary = /^no action taken/i.test(rawSummary)
-      ? rawSummary
-      : `No action taken. ${rawSummary}`;
     return {
       id: `triage-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       severity: 'INVALID',
       ambulanceTier: 'NONE',
       ambulanceId: 'NO-DISPATCH',
-      requiredUnit: 'No Action Taken',
+      requiredUnit: parsed.requiredUnit?.trim() || 'No Dispatch — Non-Emergency / Invalid Intake',
       requiredBedField: 'General_Beds',
-      conditionCategory: 'No Action Taken — Non-Important / Unrelated Call',
-      patientSummary: noActionSummary,
+      conditionCategory,
+      patientSummary:
+        parsed.patientSummary?.trim() ||
+        'Non-medical or invalid communication detected during intake screening.',
       redFlags:
         Array.isArray(parsed.redFlags) && parsed.redFlags.length > 0
           ? parsed.redFlags.slice(0, 4)
-          : ['No medical issue detected', 'No action taken'],
+          : ['Non-medical / invalid intake', 'Zero EMS resource allocation'],
       copilotQuestions:
         Array.isArray(parsed.copilotQuestions) && parsed.copilotQuestions.length > 0
           ? parsed.copilotQuestions.slice(0, 2)
           : [
-              'Verify emergency intent directly: "Is a patient experiencing any medical issue, injury, pain, or symptom?"',
-              'ADVISORY: No action taken for prank or unrelated calls; keep channel clear.',
+              'Verify emergency intent directly: "Is a patient experiencing acute pain, bleeding, altered consciousness, or dyspnea?"',
+              'ADVISORY: Confirm exact Mumbai street landmark; keep emergency channel clear for medical emergencies.',
             ],
-      requiredPrep: ['No Action Taken', 'No ER Bed Allocated'],
+      requiredPrep: ['No ER Bed Allocated', 'Log Intake Screening Disposition'],
       assignedHospital: null,
       bypassedHospitals: [],
       bedLocked: false,
-      bedNote: 'No action taken — no ambulance dispatched or hospital bed allocated',
+      bedNote: 'No ambulance dispatched or hospital bed allocated',
       rawTranscript: stripHumanNamesFromTranscript(transcript),
       timestamp: nowStr,
       source: 'gemini-live',
@@ -540,23 +456,8 @@ async function startServer() {
       for await (const event of stream) {
         if (clientClosed) break;
 
-        const evt = event as {
-          event_type?: string;
-          delta?: { type?: string; text?: string };
-          interaction?: unknown;
-          error?: { message?: string } | string;
-        };
-
-        if (evt.event_type === 'error') {
-          const errMsg =
-            typeof evt.error === 'string'
-              ? evt.error
-              : evt.error?.message || 'Gemini interaction stream returned an error.';
-          throw new Error(errMsg);
-        }
-
-        if (evt.event_type === 'step.delta' && evt.delta?.type === 'text' && evt.delta.text) {
-          rawJson += evt.delta.text;
+        if (event.event_type === 'step.delta' && event.delta.type === 'text' && event.delta.text) {
+          rawJson += event.delta.text;
           const preview = extractPartialJsonPreview(rawJson);
           if (preview.conditionCategory && lastStage < 2) {
             lastStage = 2;
@@ -571,11 +472,6 @@ async function startServer() {
             lastPreviewHash = previewKey;
             sendEvent('partial', preview);
           }
-        } else if (evt.event_type === 'interaction.completed' && evt.interaction) {
-          const completedText = extractInteractionText(evt.interaction);
-          if (!rawJson.trim() && completedText) {
-            rawJson = completedText;
-          }
         }
       }
 
@@ -589,13 +485,13 @@ async function startServer() {
       }
 
       sendEvent('stage', { step: 4 });
-      const parsed = parseJsonObjectFromModel<ParsedLlmTriage>(finalJsonText);
+      const parsed = JSON.parse(finalJsonText) as ParsedLlmTriage;
       const result = buildTriageResultFromParsed(parsed, sanitizedTranscript, hospitalList);
       sendEvent('result', result);
       res.end();
     } catch (err) {
       if (clientClosed) return;
-      const message = formatGeminiApiError(err, 'Live clinical triage failed.');
+      const message = err instanceof Error ? err.message : 'Live clinical triage failed.';
       sendEvent('error', { error: message });
       res.end();
     }
@@ -658,16 +554,16 @@ async function startServer() {
         store: false,
       });
 
-      const rawOutput = extractInteractionText(interaction);
+      const rawOutput = (interaction.output_text ?? '').trim();
       if (!rawOutput) {
         return res.status(502).json({ error: 'Empty triage response from model.' });
       }
 
-      const parsed = parseJsonObjectFromModel<ParsedLlmTriage>(rawOutput);
+      const parsed = JSON.parse(rawOutput) as ParsedLlmTriage;
       const result = buildTriageResultFromParsed(parsed, sanitizedTranscript, hospitalList);
       return res.json(result);
     } catch (err) {
-      const message = formatGeminiApiError(err, 'Clinical triage failed.');
+      const message = err instanceof Error ? err.message : 'Clinical triage failed.';
       return res.status(500).json({ error: message });
     }
   });
@@ -730,10 +626,10 @@ async function startServer() {
         store: false,
       });
 
-      const transcript = stripHumanNamesFromTranscript(extractInteractionText(interaction));
+      const transcript = stripHumanNamesFromTranscript(interaction.output_text ?? '');
       return res.json({ transcript });
     } catch (err) {
-      const message = formatGeminiApiError(err, 'Transcription failed.');
+      const message = err instanceof Error ? err.message : 'Transcription failed.';
       return res.status(500).json({ error: message });
     }
   });
@@ -790,12 +686,12 @@ async function startServer() {
         store: false,
       });
 
-      const rawOutput = extractInteractionText(interaction);
+      const rawOutput = (interaction.output_text ?? '').trim();
       if (!rawOutput) {
         return res.status(502).json({ error: 'Empty advisory response from model.' });
       }
 
-      const parsed = parseJsonObjectFromModel<{ suggestions?: unknown }>(rawOutput);
+      const parsed = JSON.parse(rawOutput) as { suggestions?: unknown };
       const suggestions = Array.isArray(parsed.suggestions)
         ? parsed.suggestions
             .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
@@ -815,7 +711,7 @@ async function startServer() {
         source: 'gemini-live',
       });
     } catch (err) {
-      const message = formatGeminiApiError(err, 'Advisory analysis failed.');
+      const message = err instanceof Error ? err.message : 'Advisory analysis failed.';
       return res.status(500).json({ error: message });
     }
   });
