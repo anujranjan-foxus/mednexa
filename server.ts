@@ -61,12 +61,14 @@ SCOPE & CLINICAL BREADTH:
     3. Chronic neglect & caregiver burnout: clogged urinary catheter, dislodged feeding tube (uncomfortable, not life-threatening), lifting assistance (uninjured elderly relative slid off couch), dementia/chronic illness caregiver exhaustion.
     4. Anxiety & misunderstood bodily sensations: panic attacks mimicking heart attack, dark urine (dehydration), mild acid reflux / mild indigestion after spicy food, leg/limb fell asleep, general weakness.
   * Because a dispatcher cannot see the patient over the phone—and "mild indigestion" or "general weakness" or a "panic attack" can mask a silent heart attack or acute stroke (1-in-1000 masked catastrophe risk)—ALWAYS err on the side of caution:
-    - NEVER use severity = "CRITICAL". Mark minor scratches, scrapes, bruises, small cuts, colds, hangovers, sunburns, bug bites, refills, routine device/catheter calls, caregiver exhaustion, and dark urine strictly as severity = "STABLE". Use severity = "URGENT" only when indigestion/reflux, panic attack, general weakness, dizziness, or limb numbness/asleep could mask silent ACS or stroke.
+    - NEVER use severity = "CRITICAL". Mark minor scratches, scrapes, bruises, small cuts, colds, hangovers, sunburns, bug bites, refills, routine device/catheter calls, caregiver exhaustion, dark urine, or ANY slightest medical symptom strictly as severity = "STABLE". Use severity = "URGENT" only when indigestion/reflux, panic attack, general weakness, dizziness, or limb numbness/asleep could mask silent ACS or stroke.
     - ALWAYS set ambulanceTier = "BLS" (never ALS-ICU, never NONE), requiredBedField = "General_Beds", needsCathLab = false, needsNeuroIcu = false.
+    - DISPATCH REGARDLESS OF PHRASING: Dispatch the appropriate ambulance (BLS for slight/minor issues, ALS-ICU for critical emergencies) REGARDLESS of whether the caller says "send ambulance", "send rescue", "don't send ambulance", or anything else — base dispatch strictly on whether ANY medical issue is present.
     - Explicitly include the word "Trauma" in both conditionCategory and requiredUnit (e.g., "Minor Trauma & Non-Threatening Presentation — BLS Caution Dispatch" and "Trauma & Acute General ER (BLS Evaluation)").
     - In copilotQuestions, ask targeted phone screening questions to rule out silent myocardial infarction (chest pressure, jaw/arm radiation, sweating, dyspnea) and acute stroke (facial droop, arm weakness, slurred speech) while advising calm rest until BLS arrival.
-- Inappropriate / Pure Prank / Non-Medical Abuse (e.g., jokes, weather, pizza orders, random chat/gibberish, profanity with zero medical/care/transport request):
-  * Classify strictly as severity = "INVALID", ambulanceTier = "NONE", requiredBedField = "General_Beds", needsCathLab = false, needsNeuroIcu = false, and explain clearly why dispatch is withheld.
+- Non-Important / Prank / Speaking Something Else (e.g., prank calls, jokes, weather, pizza orders, random chat/gibberish, profanity or unrelated chatter with ZERO medical issue/symptom):
+  * Classify strictly as severity = "INVALID", ambulanceTier = "NONE", requiredUnit = "No Action Taken", conditionCategory = "No Action Taken — Non-Important / Unrelated Call", patientSummary starting with "No action taken.", requiredBedField = "General_Beds", needsCathLab = false, needsNeuroIcu = false.
+  * IMPORTANT: If there is even the slightest medical issue (even a very minor scratch, tiny cut, mild headache, slight cough), do NOT return INVALID — always send a BLS ambulance instead!
 
 STYLE & TECHNICAL RIGOR:
 - Use precise clinical and emergency-medicine terminology (e.g., hemodynamic instability, diaphoresis, neurovascular intactness, 20WBCT coagulopathy, WHO Category III rabies prophylaxis, RIG infiltration, bulbar palsy, Parkland crystalloid resuscitation, C-spine immobilization, SpO2 hypoxemia, ATLS hemostasis, semi-Fowler positioning).
@@ -248,14 +250,15 @@ function buildTriageResultFromParsed(
 
   const severity: Severity = cautionOverride ? cautionOverride.severity : parsedSeverity;
 
-  const validTiers = ['ALS-ICU', 'BLS', 'NONE'] as const;
   const ambulanceTier: 'ALS-ICU' | 'BLS' | 'NONE' = cautionOverride
     ? 'BLS'
     : severity === 'INVALID'
     ? 'NONE'
-    : validTiers.includes(parsed.ambulanceTier as 'ALS-ICU' | 'BLS' | 'NONE')
-    ? (parsed.ambulanceTier as 'ALS-ICU' | 'BLS' | 'NONE')
     : severity === 'CRITICAL'
+    ? parsed.ambulanceTier === 'BLS'
+      ? 'BLS'
+      : 'ALS-ICU'
+    : parsed.ambulanceTier === 'ALS-ICU'
     ? 'ALS-ICU'
     : 'BLS';
 
@@ -280,33 +283,37 @@ function buildTriageResultFromParsed(
   });
 
   if (severity === 'INVALID') {
+    const rawSummary =
+      parsed.patientSummary?.trim() ||
+      'Call does not describe a medical issue or emergency — no ambulance dispatched.';
+    const noActionSummary = /^no action taken/i.test(rawSummary)
+      ? rawSummary
+      : `No action taken. ${rawSummary}`;
     return {
       id: `triage-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       severity: 'INVALID',
       ambulanceTier: 'NONE',
       ambulanceId: 'NO-DISPATCH',
-      requiredUnit: parsed.requiredUnit?.trim() || 'No Dispatch — Non-Emergency / Invalid Intake',
+      requiredUnit: 'No Action Taken',
       requiredBedField: 'General_Beds',
-      conditionCategory,
-      patientSummary:
-        parsed.patientSummary?.trim() ||
-        'Non-medical or invalid communication detected during intake screening.',
+      conditionCategory: 'No Action Taken — Non-Important / Unrelated Call',
+      patientSummary: noActionSummary,
       redFlags:
         Array.isArray(parsed.redFlags) && parsed.redFlags.length > 0
           ? parsed.redFlags.slice(0, 4)
-          : ['Non-medical / invalid intake', 'Zero EMS resource allocation'],
+          : ['No medical issue detected', 'No action taken'],
       copilotQuestions:
         Array.isArray(parsed.copilotQuestions) && parsed.copilotQuestions.length > 0
           ? parsed.copilotQuestions.slice(0, 2)
           : [
-              'Verify emergency intent directly: "Is a patient experiencing acute pain, bleeding, altered consciousness, or dyspnea?"',
-              'ADVISORY: Confirm exact Mumbai street landmark; keep emergency channel clear for medical emergencies.',
+              'Verify emergency intent directly: "Is a patient experiencing any medical issue, injury, pain, or symptom?"',
+              'ADVISORY: No action taken for prank or unrelated calls; keep channel clear.',
             ],
-      requiredPrep: ['No ER Bed Allocated', 'Log Intake Screening Disposition'],
+      requiredPrep: ['No Action Taken', 'No ER Bed Allocated'],
       assignedHospital: null,
       bypassedHospitals: [],
       bedLocked: false,
-      bedNote: 'No ambulance dispatched or hospital bed allocated',
+      bedNote: 'No action taken — no ambulance dispatched or hospital bed allocated',
       rawTranscript: stripHumanNamesFromTranscript(transcript),
       timestamp: nowStr,
       source: 'gemini-live',

@@ -333,6 +333,7 @@ export default function App() {
   }, [simState.playing, prefersReducedMotion, activeTriage?.assignedHospital, simState.dispatchId]);
 
   // Silent 15-second whole-transcript analyzer -> updates strictly 2 bullet suggestions every 15s, no exceptions
+  // Uses local engine ONLY when offline; when online, strictly uses Live AI.
   const runSilentAdvisory = useCallback(async (textToAnalyze: string) => {
     const clean = stripHumanNamesFromTranscript(textToAnalyze);
     const nowTime = () =>
@@ -348,7 +349,18 @@ export default function App() {
         'ADVISORY: Confirm exact Mumbai street landmark or building gate for ambulance access.',
       ]);
       setAdvisoryUpdatedAt(nowTime());
-      setAdvisorySource('local-fallback');
+      setAdvisorySource(typeof navigator !== 'undefined' && navigator.onLine === false ? 'local-fallback' : 'gemini-live');
+      return;
+    }
+
+    const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    if (isOffline) {
+      const localSuggestions = generateLocalAdvisory(clean).slice(0, 2);
+      if (localSuggestions.length > 0) {
+        setAdvisorySuggestions(localSuggestions);
+        setAdvisoryUpdatedAt(nowTime());
+        setAdvisorySource('local-fallback');
+      }
       return;
     }
 
@@ -366,11 +378,14 @@ export default function App() {
       return;
     }
 
-    const localSuggestions = generateLocalAdvisory(clean).slice(0, 2);
-    if (localSuggestions.length > 0) {
-      setAdvisorySuggestions(localSuggestions);
-      setAdvisoryUpdatedAt(nowTime());
-      setAdvisorySource('local-fallback');
+    // Only fall back to local engine if the device transitioned offline mid-request
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      const localSuggestions = generateLocalAdvisory(clean).slice(0, 2);
+      if (localSuggestions.length > 0) {
+        setAdvisorySuggestions(localSuggestions);
+        setAdvisoryUpdatedAt(nowTime());
+        setAdvisorySource('local-fallback');
+      }
     }
   }, []);
 
@@ -472,6 +487,13 @@ export default function App() {
       abortRef.current = controller;
       const seq = ++requestSeqRef.current;
 
+      const isOfflineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
+      if (isOfflineNow) {
+        const localResult = runLocalTriage(clean, hospitalsRef.current);
+        commitTriageResult(localResult, lockBed);
+        return;
+      }
+
       setPipelineStatus('RUNNING');
       setPipelineStep(1);
       setLivePreview(null);
@@ -500,7 +522,8 @@ export default function App() {
         return;
       }
 
-      if (outcome.status === 'unconfigured') {
+      // Use local engine ONLY if the device is offline; otherwise strictly no offline fallback
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         const localResult = runLocalTriage(clean, hospitalsRef.current);
         commitTriageResult(localResult, lockBed);
         return;
@@ -509,7 +532,11 @@ export default function App() {
       setLivePreview(null);
       setPipelineStatus('READY');
       setPipelineStep(0);
-      setTriageError(outcome.message);
+      setTriageError(
+        outcome.status === 'unconfigured'
+          ? 'Live Gemini AI service unavailable on server while online. Check API key or server status.'
+          : outcome.message
+      );
     },
     [commitTriageResult]
   );

@@ -738,7 +738,7 @@ export function DispatchConsole({
             )}
             <span className="font-label text-[11px] leading-[15px] font-semibold">
               {isInvalid
-                ? 'NON-EMERGENCY'
+                ? 'NO ACTION TAKEN'
                 : displaySeverity === 'PENDING'
                 ? isRunning
                   ? 'STREAMING'
@@ -780,7 +780,7 @@ export function DispatchConsole({
           )}
           <p className="font-body text-[11.5px] leading-[15px] text-on-surface-variant">
             {isInvalid
-              ? 'Intake screening rejected dispatch. No ambulance deployed or bed locked.'
+              ? 'No action taken. Unrelated / non-important call — no ambulance deployed or bed locked.'
               : 'NHM live clinical decision support. Physician verification required at ER handover.'}
           </p>
         </div>
@@ -918,7 +918,7 @@ export function DispatchConsole({
               </span>
               <h2 className="font-headline text-[20px] leading-[24px] font-bold tracking-tight text-on-surface mt-0.5 truncate">
                 {isInvalid
-                  ? 'No Dispatch Authorized'
+                  ? 'No Action Taken'
                   : activeTriage?.assignedHospital
                   ? `${activeTriage.assignedHospital.name} (${activeTriage.assignedHospital.area})`
                   : isRunning

@@ -36,7 +36,7 @@ function isInappropriateOrNonEmergency(raw: string): { invalid: boolean; reason:
     /\b(joke|weather|recipe|pizza|burger|biryani|cricket|score|movie|ticket|song|lyrics|poem|essay|code|python|javascript|homework|assignment|bitcoin|crypto|stock|prank|timepass|test call|testing 123|asdf|qwerty|fuck|shit|bitch|chutiya|bc|mc|idiot|stupid)\b/;
 
   const hasMedicalContext =
-    /\b(chest|dard|pain|heart|cardiac|burn|blast|fire|aag|fracture|bleed|khoon|accident|stroke|seizure|fits|mirgi|unconscious|behosh|faint|saans|breath|asthma|choking|poison|zeher|snake|saamp|cobra|viper|krait|dog|kutta|bite|katna|kaata|monkey|cat|rabies|sting|scorpion|bichhoo|drown|doob|heatstroke|loo|sugar|diabetic|hypoglycemia|dka|vomit|hematemesis|melena|diarrhea|dehydration|fever|bukhar|overdose|pregnant|labor|delivery|injury|hurt|wound|laceration|abrasion|scrape|scrapes|scraped|scratch|scratches|scratched|skinned|superficial|blister|splinter|strain|sprain|jammed|chakkar|dizzy|bp|hypertension|patient|ambulance|hospital|doctor|emergency|medical|medical center|trauma|shock|allergy|anaphylaxis|swelling|fall|slip|slid|cyclist|worker|papa|mummy|child|baby|electrocut|shocked|current|cold|cough|sneezing|runny nose|stuffy nose|sore throat|body ache|aches|stubbed|toe|paper cut|cut|bruise|bruises|bruised|bandage|hangover|drank|nausea|nauseous|iv fluid|fluids|sunburn|bug bite|rash|itch|taxi|ride|clinic|appointment|visit|waiting room|refill|pill|pills|pharmacy|medicine|medication|catheter|blocked|feeding tube|tube|lifting|lift|couch|chair|dementia|caregiver|exhaust|respite|overnight|panic|anxiety|anxious|urine|reflux|indigestion|acid|heartburn|spicy|asleep|numb|tingling|weak|weakness|droop|slur|speech|confusion|vision|headache|toothache|earache|constipation)\b/.test(
+    /\b(chest|dard|pain|ache|backache|stomach ache|tummy ache|sore|soreness|unwell|sick|ill|upset|malaise|queasy|discomfort|tired|fatigue|under the weather|heart|cardiac|burn|blast|fire|aag|fracture|bleed|bleeding|blood|khoon|accident|stroke|seizure|fits|mirgi|unconscious|behosh|faint|saans|breath|asthma|choking|poison|zeher|snake|saamp|cobra|viper|krait|dog|kutta|bite|katna|kaata|monkey|cat|rabies|sting|scorpion|bichhoo|drown|doob|heatstroke|loo|sugar|diabetic|hypoglycemia|dka|vomit|vomiting|hematemesis|melena|diarrhea|dehydration|fever|feverish|bukhar|overdose|pregnant|labor|delivery|injury|injuries|hurt|wound|wounds|laceration|abrasion|scrape|scrapes|scraped|scratch|scratches|scratched|skinned|superficial|blister|blisters|splinter|splinters|bump|bumps|strain|sprain|cramp|cramps|jammed|nosebleed|chakkar|dizzy|dizziness|lightheaded|bp|hypertension|patient|hospital|doctor|emergency|medical|medical center|trauma|shock|allergy|anaphylaxis|hives|swelling|swollen|fall|slip|slid|cyclist|worker|papa|mummy|child|baby|electrocut|shocked|current|cold|cough|coughing|sneezing|runny nose|stuffy nose|congestion|sinus|sore throat|body ache|aches|stubbed|toe|paper cut|papercut|cut|cuts|bruise|bruises|bruised|bandage|hangover|drank|nausea|nauseous|iv fluid|fluids|sunburn|bug bite|rash|itch|itchy|itching|taxi|ride|clinic|appointment|visit|waiting room|refill|pill|pills|pharmacy|medicine|medication|catheter|blocked|feeding tube|tube|lifting|lift|couch|chair|dementia|caregiver|exhaust|respite|overnight|panic|anxiety|anxious|urine|reflux|indigestion|acid|heartburn|spicy|asleep|numb|tingling|weak|weakness|droop|slur|speech|confusion|vision|headache|toothache|earache|constipation)\b/.test(
       lower
     );
 
@@ -44,7 +44,7 @@ function isInappropriateOrNonEmergency(raw: string): { invalid: boolean; reason:
     return {
       invalid: true,
       reason:
-        'Non-medical or inappropriate communication flagged during intake assessment. Emergency dispatch is restricted strictly to acute medical emergencies and trauma.',
+        'No action taken. Non-important or prank communication flagged during intake screening — no ambulance dispatched.',
     };
   }
 
@@ -52,7 +52,7 @@ function isInappropriateOrNonEmergency(raw: string): { invalid: boolean; reason:
     return {
       invalid: true,
       reason:
-        'No identifiable clinical syndrome, mechanism of injury, or physiological red flags detected. Verify emergency medical necessity before unit mobilization.',
+        'No action taken. Caller did not report any medical issue or symptom — no ambulance dispatched.',
     };
   }
 
@@ -74,20 +74,20 @@ export function runLocalTriage(rawInput: string, hospitals: Hospital[]): TriageR
       severity: 'INVALID',
       ambulanceTier: 'NONE',
       ambulanceId: 'NO-DISPATCH',
-      requiredUnit: 'No Dispatch — Non-Emergency / Invalid Intake',
+      requiredUnit: 'No Action Taken',
       requiredBedField: 'General_Beds',
-      conditionCategory: 'Non-Emergency / Non-Clinical Intake Screening',
+      conditionCategory: 'No Action Taken — Non-Important / Unrelated Call',
       patientSummary: invalidCheck.reason,
-      redFlags: ['No physiological red flags', 'Non-medical / invalid intake', 'Zero EMS resource allocation'],
+      redFlags: ['No medical issue detected', 'Non-important / unrelated call', 'No action taken'],
       copilotQuestions: [
-        'Verify emergency intent directly: "Is a patient currently experiencing acute pain, bleeding, altered consciousness, or respiratory distress?"',
-        'ADVISORY: Confirm exact Mumbai street landmark or building gate; keep line clear for verified medical emergencies.',
+        'Verify emergency intent directly: "Is a patient currently experiencing any medical issue, injury, pain, or symptom?"',
+        'ADVISORY: No action taken for non-medical / prank calls; keep line clear for medical cases.',
       ],
-      requiredPrep: ['No ER Bed Allocated', 'Log Intake Screening Disposition'],
+      requiredPrep: ['No Action Taken', 'No ER Bed Allocated'],
       assignedHospital: null,
       bypassedHospitals: [],
       bedLocked: false,
-      bedNote: 'No ambulance dispatched or hospital bed allocated',
+      bedNote: 'No action taken — no ambulance dispatched or hospital bed allocated',
       rawTranscript: transcript,
       timestamp: nowStr,
       source: 'local-fallback',
