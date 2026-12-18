@@ -17,8 +17,23 @@ const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
 
+function getConfiguredGeminiApiKey(): string | null {
+  const candidates = [
+    process.env.GEMINI_API_KEY,
+    process.env.GOOGLE_API_KEY,
+    process.env.API_KEY,
+  ];
+  for (const raw of candidates) {
+    if (typeof raw !== 'string') continue;
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed === 'MY_GEMINI_API_KEY') continue;
+    return trimmed;
+  }
+  return null;
+}
+
 function getTextAi(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = getConfiguredGeminiApiKey();
   if (!apiKey) return null;
   return new GoogleGenAI({
     apiKey,
@@ -31,7 +46,7 @@ function getTextAi(): GoogleGenAI | null {
 }
 
 function getAudioAi(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = getConfiguredGeminiApiKey();
   if (!apiKey) return null;
   return new GoogleGenAI({
     apiKey,
@@ -42,6 +57,68 @@ function getAudioAi(): GoogleGenAI | null {
       },
     },
   });
+}
+
+function parseJsonObjectFromModel<T>(rawText: string): T {
+  const trimmed = rawText.trim();
+  const fencedMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  const candidate = fencedMatch?.[1]?.trim() || trimmed;
+  const objMatch = candidate.match(/(\{[\s\S]*\})/);
+  const jsonSlice = objMatch?.[1] || candidate;
+  return JSON.parse(jsonSlice) as T;
+}
+
+function extractInteractionText(interaction: unknown): string {
+  if (!interaction || typeof interaction !== 'object') return '';
+  const record = interaction as {
+    output_text?: unknown;
+    outputs?: Array<{ type?: string; text?: string }>;
+    steps?: Array<{
+      type?: string;
+      content?: Array<{ type?: string; text?: string }>;
+    }>;
+  };
+
+  if (typeof record.output_text === 'string' && record.output_text.trim()) {
+    return record.output_text.trim();
+  }
+
+  if (Array.isArray(record.outputs)) {
+    const outText = record.outputs
+      .filter((o) => o && o.type === 'text' && typeof o.text === 'string')
+      .map((o) => o.text as string)
+      .join('');
+    if (outText.trim()) return outText.trim();
+  }
+
+  if (Array.isArray(record.steps)) {
+    const stepText = record.steps
+      .filter((s) => s && s.type === 'model_output' && Array.isArray(s.content))
+      .flatMap((s) => s.content ?? [])
+      .filter((c) => c && c.type === 'text' && typeof c.text === 'string')
+      .map((c) => c.text as string)
+      .join('');
+    if (stepText.trim()) return stepText.trim();
+  }
+
+  return '';
+}
+
+function formatGeminiApiError(err: unknown, fallback: string): string {
+  const raw = err instanceof Error ? err.message : typeof err === 'string' ? err : fallback;
+  if (/API_KEY_INVALID|API key not valid|invalid api key/i.test(raw)) {
+    return 'Gemini API key is invalid or rejected. Update GEMINI_API_KEY in Settings > Secrets.';
+  }
+  if (/PERMISSION_DENIED|403/i.test(raw)) {
+    return 'Gemini API permission denied (HTTP 403). Verify GEMINI_API_KEY access in Settings > Secrets.';
+  }
+  if (/RESOURCE_EXHAUSTED|429|quota|rate limit/i.test(raw)) {
+    return 'Gemini API quota or rate limit exceeded (HTTP 429). Retry shortly or check billing/quota.';
+  }
+  if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|fetch failed/i.test(raw)) {
+    return 'Unable to reach Gemini API from server (network error).';
+  }
+  return raw || fallback;
 }
 
 const TRIAGE_SYSTEM_INSTRUCTION = `You are an expert Pre-Hospital Emergency Medical Dispatcher & Clinical Assessment Physician AI for Mumbai Emergency Services (NHM Protocol).
@@ -463,8 +540,23 @@ async function startServer() {
       for await (const event of stream) {
         if (clientClosed) break;
 
-        if (event.event_type === 'step.delta' && event.delta.type === 'text' && event.delta.text) {
-          rawJson += event.delta.text;
+        const evt = event as {
+          event_type?: string;
+          delta?: { type?: string; text?: string };
+          interaction?: unknown;
+          error?: { message?: string } | string;
+        };
+
+        if (evt.event_type === 'error') {
+          const errMsg =
+            typeof evt.error === 'string'
+              ? evt.error
+              : evt.error?.message || 'Gemini interaction stream returned an error.';
+          throw new Error(errMsg);
+        }
+
+        if (evt.event_type === 'step.delta' && evt.delta?.type === 'text' && evt.delta.text) {
+          rawJson += evt.delta.text;
           const preview = extractPartialJsonPreview(rawJson);
           if (preview.conditionCategory && lastStage < 2) {
             lastStage = 2;
@@ -479,6 +571,11 @@ async function startServer() {
             lastPreviewHash = previewKey;
             sendEvent('partial', preview);
           }
+        } else if (evt.event_type === 'interaction.completed' && evt.interaction) {
+          const completedText = extractInteractionText(evt.interaction);
+          if (!rawJson.trim() && completedText) {
+            rawJson = completedText;
+          }
         }
       }
 
@@ -492,13 +589,13 @@ async function startServer() {
       }
 
       sendEvent('stage', { step: 4 });
-      const parsed = JSON.parse(finalJsonText) as ParsedLlmTriage;
+      const parsed = parseJsonObjectFromModel<ParsedLlmTriage>(finalJsonText);
       const result = buildTriageResultFromParsed(parsed, sanitizedTranscript, hospitalList);
       sendEvent('result', result);
       res.end();
     } catch (err) {
       if (clientClosed) return;
-      const message = err instanceof Error ? err.message : 'Live clinical triage failed.';
+      const message = formatGeminiApiError(err, 'Live clinical triage failed.');
       sendEvent('error', { error: message });
       res.end();
     }
@@ -561,16 +658,16 @@ async function startServer() {
         store: false,
       });
 
-      const rawOutput = (interaction.output_text ?? '').trim();
+      const rawOutput = extractInteractionText(interaction);
       if (!rawOutput) {
         return res.status(502).json({ error: 'Empty triage response from model.' });
       }
 
-      const parsed = JSON.parse(rawOutput) as ParsedLlmTriage;
+      const parsed = parseJsonObjectFromModel<ParsedLlmTriage>(rawOutput);
       const result = buildTriageResultFromParsed(parsed, sanitizedTranscript, hospitalList);
       return res.json(result);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Clinical triage failed.';
+      const message = formatGeminiApiError(err, 'Clinical triage failed.');
       return res.status(500).json({ error: message });
     }
   });
@@ -633,10 +730,10 @@ async function startServer() {
         store: false,
       });
 
-      const transcript = stripHumanNamesFromTranscript(interaction.output_text ?? '');
+      const transcript = stripHumanNamesFromTranscript(extractInteractionText(interaction));
       return res.json({ transcript });
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Transcription failed.';
+      const message = formatGeminiApiError(err, 'Transcription failed.');
       return res.status(500).json({ error: message });
     }
   });
@@ -693,12 +790,12 @@ async function startServer() {
         store: false,
       });
 
-      const rawOutput = (interaction.output_text ?? '').trim();
+      const rawOutput = extractInteractionText(interaction);
       if (!rawOutput) {
         return res.status(502).json({ error: 'Empty advisory response from model.' });
       }
 
-      const parsed = JSON.parse(rawOutput) as { suggestions?: unknown };
+      const parsed = parseJsonObjectFromModel<{ suggestions?: unknown }>(rawOutput);
       const suggestions = Array.isArray(parsed.suggestions)
         ? parsed.suggestions
             .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
@@ -718,7 +815,7 @@ async function startServer() {
         source: 'gemini-live',
       });
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Advisory analysis failed.';
+      const message = formatGeminiApiError(err, 'Advisory analysis failed.');
       return res.status(500).json({ error: message });
     }
   });

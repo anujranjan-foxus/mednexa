@@ -206,7 +206,7 @@ export async function runLiveTriageStream(
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
-      buffer += decoder.decode(value, { stream: true });
+      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
       let separatorIdx = buffer.indexOf('\n\n');
       while (separatorIdx !== -1) {
         const block = buffer.slice(0, separatorIdx).trim();
@@ -322,7 +322,14 @@ export async function fetchLiveAdvisory(
     }
 
     if (!res.ok) {
-      return { status: 'error', message: `Advisory request failed (HTTP ${res.status}).` };
+      let msg = `Advisory request failed (HTTP ${res.status}).`;
+      try {
+        const errBody = (await res.json()) as { error?: string };
+        if (errBody?.error) msg = errBody.error;
+      } catch {
+        // ignore JSON parse failure
+      }
+      return { status: 'error', message: msg };
     }
 
     const data = (await res.json()) as {
