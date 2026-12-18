@@ -224,6 +224,34 @@ export async function runLiveTriageStream(
       return { status: 'error', message: streamError };
     }
     if (!finalResult) {
+      // Retry clean non-streaming endpoint before reporting failure
+      try {
+        const retryRes = await fetch('/api/triage', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          cache: 'no-store',
+          signal: callbacks?.signal,
+          body: JSON.stringify({
+            transcript,
+            hospitals,
+            timestamp: new Date().toISOString(),
+            requestNonce: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          }),
+        });
+        if (retryRes.status === 503 || retryRes.status === 404) {
+          return { status: 'unconfigured' };
+        }
+        if (retryRes.ok) {
+          const retryData = (await retryRes.json()) as Partial<TriageResult>;
+          const normalized = normalizeTriagePayload(retryData, transcript, 'gemini-live');
+          if (normalized) {
+            callbacks?.onStage?.(4);
+            return { status: 'ok', result: normalized };
+          }
+        }
+      } catch {
+        // fall through to stream-closed error
+      }
       return { status: 'error', message: 'Live triage stream closed without a final result.' };
     }
     return { status: 'ok', result: finalResult };

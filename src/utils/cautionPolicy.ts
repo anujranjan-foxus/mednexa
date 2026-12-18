@@ -25,7 +25,7 @@ export function hasTrueCriticalRedFlag(lower: string): boolean {
     );
 
   const hasTrueStroke =
-    /(face droop|facial droop|drooping|slurred|aphasia|cannot lift.*arm|arm drift|hemiparesis|paralysis|\blakwa\b|be-fast|seizure|convulsion|\bfits\b|\bmirgi\b)/.test(
+    /(face droop|facial droop|drooping|drool(?:ing)?|foam(?:ing)?|froth(?:ing)?|slurred|slurring|aphasia|cannot lift.*arm|cannot move|unable to move|arm drift|hemiparesis|hemiplegia|paralyz(?:e|ed|ing)?|paralys(?:is|ed)|\blakwa\b|be-fast|seizure|seizing|convuls(?:ion|ing)|\bfits\b|\bmirgi\b)/.test(
       lower
     );
 
@@ -39,7 +39,7 @@ export function hasTrueCriticalRedFlag(lower: string): boolean {
     /(anaphylaxis|throat swell|stridor|choking|unable to breathe|gasping|cyanosis)/.test(lower);
 
   const hasHighAcuityEmergency =
-    /(unconscious|unresponsive|\bbehosh\b|snakebite|\bsaamp\b|\bcobra\b|\bviper\b|\bkrait\b|scorpion|drown|\bdoob\b|heavy bleed|arterial bleed|khoon ki ulti|hematemesis|melena|gunshot|stabbed|amputat|polytrauma|organophosphate|pesticide|poison|\bzeher\b|overdose|eclampsia|postpartum hemorrhage|maul)/.test(
+    /(unconscious|unresponsive|collaps(?:e|ed)|\bbehosh\b|snakebite|\bsaamp\b|\bcobra\b|\bviper\b|\bkrait\b|scorpion|drown|\bdoob\b|heavy bleed|arterial bleed|khoon ki ulti|hematemesis|melena|gunshot|stabbed|amputat|polytrauma|organophosphate|pesticide|poison|\bzeher\b|overdose|eclampsia|postpartum hemorrhage|maul)/.test(
       lower
     );
 

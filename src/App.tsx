@@ -378,8 +378,11 @@ export default function App() {
       return;
     }
 
-    // Only fall back to local engine if the device transitioned offline mid-request
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    // Only fall back to local advisory when offline or when server AI key is not configured
+    if (
+      outcome.status === 'unconfigured' ||
+      (typeof navigator !== 'undefined' && navigator.onLine === false)
+    ) {
       const localSuggestions = generateLocalAdvisory(clean).slice(0, 2);
       if (localSuggestions.length > 0) {
         setAdvisorySuggestions(localSuggestions);

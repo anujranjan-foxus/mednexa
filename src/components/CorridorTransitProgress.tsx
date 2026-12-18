@@ -204,7 +204,7 @@ export function CorridorTransitProgress({
               {assigned
                 ? `${assigned.name}, ${assigned.area} — ${assignedEta ?? assigned.ETA_From_Powai} min ETA`
                 : activeTriage?.severity === 'INVALID'
-                ? 'No Dispatch (Invalid / Non-Emergency Input)'
+                ? 'No Action Taken (Unrelated / Non-Important Call)'
                 : activeTriage
                 ? 'Escalated — No Compatible Facility'
                 : 'Awaiting Live AI Triage'}
